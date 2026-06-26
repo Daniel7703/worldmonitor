@@ -6,7 +6,7 @@ import type {
 
 import { cachedFetchJson, getCachedJson } from '../../../_shared/redis';
 import { sha256Hex } from './_shared';
-import { callLlmReasoning } from '../../../_shared/llm';
+import { callLlmReasoning, parseRuntimeLlmHeaders } from '../../../_shared/llm';
 // Issue #3724 (extension): prediction-market titles flow into the deduction
 // LLM's prompt. Use sanitizeForPrompt (semantic + structural), not the lighter
 // sanitizeHeadline, so that a compromised market feed cannot inject
@@ -95,6 +95,8 @@ export async function deductSituation(
 
     if (!query) return { analysis: '', model: '', provider: 'skipped' };
 
+    const runtimeOverrides = parseRuntimeLlmHeaders(ctx.request.headers);
+
     const [queryHash, frameworkHashFull, predictionBootstrap] = await Promise.all([
         sha256Hex(query.toLowerCase() + '|' + geoContext.toLowerCase()),
         framework ? sha256Hex(framework) : Promise.resolve(''),
@@ -124,6 +126,7 @@ export async function deductSituation(
                 maxTokens: 1500,
                 timeoutMs: DEDUCT_TIMEOUT_MS,
                 systemAppend: framework || undefined,
+                runtimeOverrides,
             });
 
             if (!result) return null;

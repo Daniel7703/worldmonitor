@@ -7,7 +7,7 @@ import type {
   ServerContext,
   StockAnalysisHeadline,
 } from '../../../../src/generated/server/worldmonitor/market/v1/service_server';
-import { callLlm } from '../../../_shared/llm';
+import { callLlm, parseRuntimeLlmHeaders } from '../../../_shared/llm';
 import { cachedFetchJson } from '../../../_shared/redis';
 import { CHROME_UA, yahooGate } from '../../../_shared/constants';
 import { UPSTREAM_TIMEOUT_MS, sanitizeSymbol } from './_shared';
@@ -968,6 +968,7 @@ async function buildAiOverlay(
   name: string,
   technical: TechnicalSnapshot,
   headlines: StockAnalysisHeadline[],
+  runtimeOverrides?: ReturnType<typeof parseRuntimeLlmHeaders>,
 ): Promise<AiOverlay> {
   const fallback = getFallbackOverlay(name, technical, headlines);
   const llm = await callLlm({
@@ -1016,6 +1017,7 @@ async function buildAiOverlay(
     maxTokens: 500,
     timeoutMs: 20_000,
     providerOrder: ['openrouter', 'generic'],
+    runtimeOverrides,
     validate: (content) => {
       try {
         const parsed = JSON.parse(content) as Record<string, unknown>;
@@ -1220,6 +1222,8 @@ export async function analyzeStock(
     return buildEmptyAnalysisResponse('', '', false);
   }
 
+  const runtimeOverrides = parseRuntimeLlmHeaders(_ctx.request.headers);
+
   const name = (req.name || symbol).trim().slice(0, 120) || symbol;
   const includeNews = req.includeNews === true;
   const nameSuffix = name !== symbol ? `:${name.replace(/[^a-zA-Z0-9]/g, '').slice(0, 30).toLowerCase()}` : '';
@@ -1238,7 +1242,7 @@ export async function analyzeStock(
       includeNews ? searchRecentStockHeadlines(symbol, name, NEWS_LIMIT).then((r) => r.headlines) : Promise.resolve([]),
       fetchDividendProfile(symbol, technical.currentPrice),
     ]);
-    const overlay = await buildAiOverlay(symbol, name, technical, headlines);
+    const overlay = await buildAiOverlay(symbol, name, technical, headlines, runtimeOverrides);
     const analysisAt = history.candles[history.candles.length - 1]?.timestamp || Date.now();
     const response = buildAnalysisResponse({
       symbol,

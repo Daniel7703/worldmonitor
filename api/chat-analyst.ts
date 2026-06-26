@@ -23,7 +23,7 @@ import { checkRateLimit } from '../server/_shared/rate-limit';
 import { assembleAnalystContext } from '../server/worldmonitor/intelligence/v1/chat-analyst-context';
 import { buildAnalystSystemPrompt } from '../server/worldmonitor/intelligence/v1/chat-analyst-prompt';
 import { buildActionEvents } from '../server/worldmonitor/intelligence/v1/chat-analyst-actions';
-import { callLlmReasoningStream } from '../server/_shared/llm';
+import { callLlmReasoningStream, parseRuntimeLlmHeaders } from '../server/_shared/llm';
 import { sanitizeForPrompt } from '../server/_shared/llm-sanitize.js';
 
 const MAX_QUERY_LEN = 500;
@@ -157,6 +157,8 @@ export default async function handler(req: Request): Promise<Response> {
     const context = await assembleAnalystContext(geoContext, domainFocus, retrievalQuery);
     const systemPrompt = buildAnalystSystemPrompt(context, domainFocus);
 
+    const runtimeOverrides = parseRuntimeLlmHeaders(req.headers);
+
     const messages = [
       { role: 'system', content: systemPrompt },
       ...history,
@@ -169,6 +171,7 @@ export default async function handler(req: Request): Promise<Response> {
       temperature: 0.35,
       timeoutMs: 25_000,
       signal: req.signal,
+      runtimeOverrides,
     });
 
     // Always prepend a meta event so the client knows which sources are live

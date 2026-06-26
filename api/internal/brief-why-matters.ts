@@ -43,7 +43,7 @@ import {
   buildAnalystWhyMattersPrompt,
   sanitizeStoryFields,
 } from '../../server/worldmonitor/intelligence/v1/brief-why-matters-prompt';
-import { callLlmReasoning } from '../../server/_shared/llm';
+import { callLlmReasoning, parseRuntimeLlmHeaders } from '../../server/_shared/llm';
 // @ts-expect-error — JS module, no declaration file
 import { readRawJsonFromUpstash, setCachedData, redisPipeline } from '../_upstash-json.js';
 // @ts-expect-error — JS module, no declaration file
@@ -214,7 +214,7 @@ function validateStoryBody(raw: unknown): ValidationOk | ValidationErr {
 
 // ── LLM paths ─────────────────────────────────────────────────────────
 
-async function runAnalystPath(story: StoryPayload, iso2: string | null): Promise<string | null> {
+async function runAnalystPath(story: StoryPayload, iso2: string | null, runtimeOverrides?: ReturnType<typeof parseRuntimeLlmHeaders>): Promise<string | null> {
   try {
     const context = await assembleBriefStoryContext({ iso2, category: story.category });
     const { system, user, policyLabel } = buildAnalystWhyMattersPrompt(story, context);
@@ -234,6 +234,7 @@ async function runAnalystPath(story: StoryPayload, iso2: string | null): Promise
       maxTokens: 260,
       temperature: 0.4,
       timeoutMs: 15_000,
+      runtimeOverrides,
       // Provider is pinned via LLM_REASONING_PROVIDER env var (already
       // set to 'openrouter' in prod). `callLlmReasoning` routes through
       // the resolveProviderChain based on that env.
@@ -257,7 +258,7 @@ async function runAnalystPath(story: StoryPayload, iso2: string | null): Promise
   }
 }
 
-async function runGeminiPath(story: StoryPayload): Promise<string | null> {
+async function runGeminiPath(story: StoryPayload, runtimeOverrides?: ReturnType<typeof parseRuntimeLlmHeaders>): Promise<string | null> {
   try {
     // Sanitize before the edge-safe prompt builder sees any field —
     // defense-in-depth against prompt injection even under a valid
@@ -271,6 +272,7 @@ async function runGeminiPath(story: StoryPayload): Promise<string | null> {
       maxTokens: 120,
       temperature: 0.4,
       timeoutMs: 10_000,
+      runtimeOverrides,
       // Note: no `validate` option. The post-call parseWhyMatters check
       // below handles rejection by returning null. Using validate inside
       // callLlmReasoning would walk the provider chain on parse-reject,
@@ -361,6 +363,8 @@ export default async function handler(req: Request, ctx?: EdgeContext): Promise<
   // (analyst path will skip country-specific fields).
   const iso2 = normalizeCountryToIso2(story.country);
 
+  const runtimeOverrides = parseRuntimeLlmHeaders(req.headers);
+
   // Resolve config + runtime flags.
   const cfg = readConfig();
   if (cfg.invalidPrimaryRaw !== null) {
@@ -429,8 +433,8 @@ export default async function handler(req: Request, ctx?: EdgeContext): Promise<
 
   if (runShadow) {
     const [a, g] = await Promise.allSettled([
-      runAnalystPath(story, iso2),
-      runGeminiPath(story),
+      runAnalystPath(story, iso2, runtimeOverrides),
+      runGeminiPath(story, runtimeOverrides),
     ]);
     analystResult = a.status === 'fulfilled' ? a.value : null;
     geminiResult = g.status === 'fulfilled' ? g.value : null;
@@ -443,11 +447,11 @@ export default async function handler(req: Request, ctx?: EdgeContext): Promise<
       chosenValue = geminiResult ?? analystResult;
     }
   } else if (cfg.primary === 'analyst') {
-    analystResult = await runAnalystPath(story, iso2);
+    analystResult = await runAnalystPath(story, iso2, runtimeOverrides);
     chosenProducer = 'analyst';
     chosenValue = analystResult;
   } else {
-    geminiResult = await runGeminiPath(story);
+    geminiResult = await runGeminiPath(story, runtimeOverrides);
     chosenProducer = 'gemini';
     chosenValue = geminiResult;
   }

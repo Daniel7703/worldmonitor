@@ -8,7 +8,7 @@ import type {
 import { cachedFetchJson } from '../../../_shared/redis';
 import { markNoCacheResponse } from '../../../_shared/response-headers';
 import { UPSTREAM_TIMEOUT_MS, buildClassifyCacheKey } from './_shared';
-import { callLlm } from '../../../_shared/llm';
+import { callLlm, parseRuntimeLlmHeaders } from '../../../_shared/llm';
 
 // ========================================================================
 // Constants
@@ -44,6 +44,8 @@ export async function classifyEvent(
   const MAX_TITLE_LEN = 500;
   const title = typeof req.title === 'string' ? req.title.slice(0, MAX_TITLE_LEN) : '';
   if (!title) { markNoCacheResponse(ctx.request); return { classification: undefined }; }
+
+  const runtimeOverrides = parseRuntimeLlmHeaders(ctx.request.headers);
 
   const cacheKey = await buildClassifyCacheKey(title);
 
@@ -88,6 +90,7 @@ Return: {"level":"...","category":"..."}`;
           temperature: 0,
           maxTokens: 50,
           timeoutMs: UPSTREAM_TIMEOUT_MS,
+          runtimeOverrides,
           validate: (content) => {
             try {
               let parsed: { level?: string; category?: string };

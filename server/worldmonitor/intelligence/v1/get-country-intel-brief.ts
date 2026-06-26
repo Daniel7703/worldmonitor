@@ -7,7 +7,7 @@ import type {
 
 import { cachedFetchJson, getCachedJson } from '../../../_shared/redis';
 import { UPSTREAM_TIMEOUT_MS, TIER1_COUNTRIES, sha256Hex } from './_shared';
-import { callLlm } from '../../../_shared/llm';
+import { callLlm, parseRuntimeLlmHeaders } from '../../../_shared/llm';
 import { isCallerPremium } from '../../../_shared/premium-check';
 import { sanitizeForPrompt } from '../../../_shared/llm-sanitize.js';
 import { ENERGY_SPINE_KEY_PREFIX } from '../../../_shared/cache-keys';
@@ -92,6 +92,8 @@ export async function getCountryIntelBrief(
   };
 
   if (!req.countryCode) return empty;
+
+  const runtimeOverrides = parseRuntimeLlmHeaders(ctx.request.headers);
 
   let contextSnapshot = '';
   let lang = 'en';
@@ -202,6 +204,7 @@ Rules:
         maxTokens: 1100,
         timeoutMs: UPSTREAM_TIMEOUT_MS,
         systemAppend: frameworkRaw || undefined,
+        runtimeOverrides,
       });
 
       if (!llmResult) return null;

@@ -15,7 +15,7 @@ import { CHROME_UA } from '../../../_shared/constants';
 import { isProviderAvailable } from '../../../_shared/llm-health';
 import { sanitizeHeadlinesLight, sanitizeHeadlines, sanitizeForPrompt } from '../../../_shared/llm-sanitize.js';
 import { isCallerPremium } from '../../../_shared/premium-check';
-import { stripThinkingTags } from '../../../_shared/llm';
+import { stripThinkingTags, parseRuntimeLlmHeaders, type LlmProviderName } from '../../../_shared/llm';
 
 // ======================================================================
 // Reasoning preamble detection
@@ -41,6 +41,8 @@ export async function summarizeArticle(
   const isPremium = await isCallerPremium(ctx.request);
   const { provider, mode = 'brief', geoContext = '', variant = 'full', lang = 'en' } = req;
   const systemAppend = isPremium && typeof req.systemAppend === 'string' ? req.systemAppend : '';
+
+  const runtimeOverrides = parseRuntimeLlmHeaders(ctx.request.headers);
 
   const MAX_HEADLINES = 10;
   const MAX_HEADLINE_LEN = 500;
@@ -79,7 +81,10 @@ export async function summarizeArticle(
     openrouter: 'OPENROUTER_API_KEY not configured',
   };
 
-  const credentials = getProviderCredentials(provider);
+  const credentials = getProviderCredentials(provider as LlmProviderName, {
+    apiKey: runtimeOverrides?.apiKey,
+    model: runtimeOverrides?.model,
+  });
   if (!credentials) {
     return {
       summary: '',
