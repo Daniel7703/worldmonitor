@@ -16,6 +16,7 @@ import {
   isPanelInVariantDefaults,
 } from '@/config';
 import { resolveNewsCategories, enabledNewsCategoryKeys } from '@/config/feed-resolution';
+import { getCustomSourcesAsFeeds } from '@/services/custom-sources-service';
 import {
   runNewsLoadPass,
   type NewsCategoryLoadOptions,
@@ -1241,6 +1242,17 @@ export class DataLoaderManager implements AppModule {
       CANONICAL_FEEDS,
       enabledNewsCategoryKeys(this.ctx.newsPanels, this.ctx.panels, this.ctx.panelSettings),
     );
+
+    // User-defined custom RSS sources. `isCustom: true` skips the digest
+    // gate (server digest never carries this key) → direct client-side fetch.
+    const customFeeds = getCustomSourcesAsFeeds();
+    if (customFeeds.length > 0) {
+      categories.push({
+        key: 'custom',
+        feeds: customFeeds,
+        isCustom: true,
+      });
+    }
 
     const maxCategoryConcurrency = SITE_VARIANT === 'tech' ? 4 : 5;
     const categoryConcurrency = Math.max(1, Math.min(maxCategoryConcurrency, categories.length));

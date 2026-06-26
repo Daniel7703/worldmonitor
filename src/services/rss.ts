@@ -8,6 +8,7 @@ import { dataFreshness } from './data-freshness';
 import { ingestHeadlines } from './trending-keywords';
 import { getCurrentLanguage } from './i18n';
 import { parseFeedDate, effectivePubDateMs } from './feed-date';
+import { applyFeedOverride } from './source-overrides-service';
 import { canQueueAiClassification, AI_CLASSIFY_MAX_PER_FEED } from './ai-classify-queue';
 import { mlWorker } from './ml-worker';
 import { isHeadlineMemoryEnabled } from './ai-flow-settings';
@@ -211,6 +212,7 @@ function extractImageUrl(item: Element): string | undefined {
 }
 
 export async function fetchFeed(feed: Feed): Promise<NewsItem[]> {
+  feed = applyFeedOverride(feed);
   if (feedCache.size > MAX_CACHE_ENTRIES / 2) cleanupCaches();
   const currentLang = getCurrentLanguage();
   const feedScope = getFeedScope(feed.name, currentLang);

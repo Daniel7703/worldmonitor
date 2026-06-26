@@ -1,5 +1,10 @@
 import '@/styles/settings-window.css';
-import { CANONICAL_FEEDS, INTEL_SOURCES, SOURCE_REGION_MAP } from '@/config/feeds';
+import { CANONICAL_FEEDS, INTEL_SOURCES, SOURCE_REGION_MAP, findFeedUrl } from '@/config/feeds';
+import {
+  getSourceOverride,
+  setSourceOverride,
+  removeSourceOverride,
+} from '@/services/source-overrides-service';
 import {
   PANEL_CATEGORY_MAP,
   ALL_PANELS,
@@ -27,6 +32,7 @@ import { getSubscription, openBillingPortal, prereserveBillingPortalTab } from '
 import { createApiKey, listApiKeys, revokeApiKey, type ApiKeyInfo } from '@/services/api-keys';
 import { listMcpClients, revokeMcpClient, fetchMcpQuota, type McpClientInfo, type McpQuota } from '@/services/mcp-clients';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { renderCustomSourcesPanel } from '@/components/CustomSourcesPanel';
 
 
 function showToast(msg: string): void {
@@ -67,6 +73,7 @@ export class UnifiedSettings {
   private escapeHandler: (e: KeyboardEvent) => void;
   private prefsCleanup: (() => void) | null = null;
   private notifCleanup: (() => void) | null = null;
+  private customSourcesCleanup: (() => void) | null = null;
   private pendingNotifs: NotificationsSettingsResult | null = null;
   private draftPanelSettings: Record<string, PanelConfig> = {};
   private panelsJustSaved = false;
@@ -182,11 +189,32 @@ export class UnifiedSettings {
         return;
       }
 
+      const sourceEditBtn = target.closest<HTMLElement>('[data-source-edit]');
+      if (sourceEditBtn?.dataset.sourceEdit) {
+        this.openSourceEditForm(sourceEditBtn.dataset.sourceEdit);
+        return;
+      }
+
       const sourceItem = target.closest<HTMLElement>('.source-toggle-item');
       if (sourceItem?.dataset.source) {
         this.config.toggleSource(sourceItem.dataset.source);
         this.renderSourcesGrid();
         this.updateSourcesCounter();
+        return;
+      }
+
+      if (target.closest('#usSourceEditSave')) {
+        this.saveSourceEditForm();
+        return;
+      }
+
+      if (target.closest('#usSourceEditReset')) {
+        this.resetSourceEditForm();
+        return;
+      }
+
+      if (target.closest('#usSourceEditCancel')) {
+        this.hideSourceEditForm();
         return;
       }
 
@@ -353,6 +381,8 @@ export class UnifiedSettings {
     this.prefsCleanup = null;
     this.notifCleanup?.();
     this.notifCleanup = null;
+    this.customSourcesCleanup?.();
+    this.customSourcesCleanup = null;
     this.pendingNotifs = null;
     this.unsubscribeEntitlement?.();
     this.unsubscribeEntitlement = null;
@@ -387,6 +417,8 @@ export class UnifiedSettings {
     this.prefsCleanup = null;
     this.notifCleanup?.();
     this.notifCleanup = null;
+    this.customSourcesCleanup?.();
+    this.customSourcesCleanup = null;
     this.pendingNotifs = null;
     this.unsubscribeEntitlement?.();
     this.unsubscribeEntitlement = null;
@@ -409,6 +441,8 @@ export class UnifiedSettings {
     this.prefsCleanup = null;
     this.notifCleanup?.();
     this.notifCleanup = null;
+    this.customSourcesCleanup?.();
+    this.customSourcesCleanup = null;
     this.pendingNotifs = null;
 
     const tabClass = (id: TabId) => `unified-settings-tab${this.activeTab === id ? ' active' : ''}`;
@@ -463,6 +497,17 @@ export class UnifiedSettings {
             <input type="text" placeholder="${t('header.filterSources')}" value="${escapeHtml(this.sourceFilter)}" />
           </div>
           <div class="sources-toggle-grid" id="usSourceToggles"></div>
+          <div id="usSourceEditForm" class="source-edit-form" style="display:none">
+            <div class="source-edit-form-title">\u7f16\u8f91\u6765\u6e90 URL</div>
+            <input type="text" id="usSourceEditName" class="source-edit-form-name" readonly />
+            <input type="text" id="usSourceEditUrl" class="source-edit-form-url" placeholder="https://..." />
+            <div class="source-edit-form-actions">
+              <button id="usSourceEditSave">\u4fdd\u5b58</button>
+              <button id="usSourceEditReset">\u6062\u590d\u9ed8\u8ba4</button>
+              <button id="usSourceEditCancel">\u53d6\u6d88</button>
+            </div>
+          </div>
+          <div id="wm-custom-sources-mount"></div>
           <div class="sources-footer">
             <span class="sources-counter" id="usSourcesCounter"></span>
             <button class="sources-select-all">${t('common.selectAll')}</button>
@@ -509,6 +554,11 @@ export class UnifiedSettings {
     this.renderRegionPills();
     this.renderSourcesGrid();
     this.updateSourcesCounter();
+
+    const customSourcesMount = this.overlay.querySelector<HTMLElement>('#wm-custom-sources-mount');
+    if (customSourcesMount) {
+      this.customSourcesCleanup = renderCustomSourcesPanel(customSourcesMount);
+    }
 
     this.attachApiKeysHandlers();
     if (this.activeTab === 'api-keys' && getAuthState().user && hasFeature('apiAccess')) {
@@ -922,13 +972,64 @@ export class UnifiedSettings {
     setTrustedHtml(container, trustedHtml(sources.map(source => {
       const isEnabled = !disabled.has(source);
       const escaped = escapeHtml(source);
+      const hasOverride = getSourceOverride(source) !== undefined;
       return `
         <div class="source-toggle-item ${isEnabled ? 'active' : ''}" data-source="${escaped}">
           <div class="source-toggle-checkbox">${isEnabled ? '\u2713' : ''}</div>
           <span class="source-toggle-label">${escaped}</span>
+          ${hasOverride ? '<span class="source-edited-badge">\u5df2\u7f16\u8f91</span>' : ''}
+          <button class="source-edit-btn" data-source-edit="${escaped}" title="\u7f16\u8f91">\u270e</button>
         </div>
       `;
     }).join(''), "legacy direct innerHTML migration"));
+  }
+
+  private openSourceEditForm(name: string): void {
+    const form = this.overlay.querySelector<HTMLElement>('#usSourceEditForm');
+    const nameInput = this.overlay.querySelector<HTMLInputElement>('#usSourceEditName');
+    const urlInput = this.overlay.querySelector<HTMLInputElement>('#usSourceEditUrl');
+    if (!form || !nameInput || !urlInput) return;
+
+    const override = getSourceOverride(name);
+    const originalUrl = findFeedUrl(name);
+    const currentUrl = override?.url ?? originalUrl ?? '';
+
+    nameInput.value = name;
+    urlInput.value = currentUrl;
+    form.style.display = 'block';
+    urlInput.focus();
+    urlInput.select();
+  }
+
+  private hideSourceEditForm(): void {
+    const form = this.overlay.querySelector<HTMLElement>('#usSourceEditForm');
+    if (form) form.style.display = 'none';
+  }
+
+  private saveSourceEditForm(): void {
+    const nameInput = this.overlay.querySelector<HTMLInputElement>('#usSourceEditName');
+    const urlInput = this.overlay.querySelector<HTMLInputElement>('#usSourceEditUrl');
+    if (!nameInput || !urlInput) return;
+
+    const name = nameInput.value;
+    const url = urlInput.value.trim();
+    if (!name || !url) return;
+
+    setSourceOverride(name, url);
+    this.hideSourceEditForm();
+    this.renderSourcesGrid();
+  }
+
+  private resetSourceEditForm(): void {
+    const nameInput = this.overlay.querySelector<HTMLInputElement>('#usSourceEditName');
+    if (!nameInput) return;
+
+    const name = nameInput.value;
+    if (!name) return;
+
+    removeSourceOverride(name);
+    this.hideSourceEditForm();
+    this.renderSourcesGrid();
   }
 
   private updateSourcesCounter(): void {

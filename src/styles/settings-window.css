@@ -1433,3 +1433,117 @@ tr.diag-err td { color: var(--settings-red); }
   }
 }
 
+.source-edit-btn {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 2px;
+  opacity: 0.5;
+  transition: opacity 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.source-edit-btn:hover {
+  opacity: 1;
+  color: var(--semantic-info);
+}
+
+.source-edited-badge {
+  font-size: 8px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+  letter-spacing: 0.02em;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.source-edit-form {
+  margin: 8px 0 12px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.source-edit-form-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.source-edit-form-name {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+}
+
+.source-edit-form-url {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.source-edit-form-url:focus {
+  outline: none;
+  border-color: var(--semantic-info);
+}
+
+.source-edit-form-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.source-edit-form-actions button {
+  padding: 5px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.source-edit-form-actions button:hover {
+  border-color: var(--text-dim);
+}
+
+.source-edit-form-actions #usSourceEditSave {
+  background: var(--semantic-info);
+  border-color: var(--semantic-info);
+  color: #fff;
+}
+
+.source-edit-form-actions #usSourceEditSave:hover {
+  opacity: 0.9;
+}
+
+.source-edit-form-actions #usSourceEditReset {
+  color: var(--semantic-elevated);
+  border-color: var(--border);
+}
+

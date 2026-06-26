@@ -1,0 +1,326 @@
+/* ============ Custom Sources Management Panel ============ */
+/* Design tokens inherited from main.css / llm-config.css:
+   --bg, --border, --text, --text-dim, --text-primary, --text-faint,
+   --green, --color-warn, --semantic-critical
+   Prefix: wm-cs- (custom-sources) */
+
+.wm-cs-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* ── Section header ── */
+
+.wm-cs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wm-cs-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eaed);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wm-cs-count {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-dim, #9aa0a6);
+  padding: 1px 6px;
+  border: 1px solid var(--border, #333);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wm-cs-add-btn {
+  background: rgba(96, 165, 250, 0.15);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  color: #60a5fa;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.wm-cs-add-btn:hover {
+  background: rgba(96, 165, 250, 0.25);
+}
+
+/* ── Source list ── */
+
+.wm-cs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.wm-cs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.15s;
+}
+
+.wm-cs-row:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.wm-cs-row.disabled {
+  opacity: 0.55;
+}
+
+.wm-cs-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wm-cs-row-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary, #e8eaed);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-cs-row-url {
+  font-size: 10px;
+  color: var(--text-dim, #9aa0a6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.wm-cs-badge {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  color: var(--text-dim, #9aa0a6);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.wm-cs-badge[data-type="news"] { color: #60a5fa; border-color: rgba(96, 165, 250, 0.3); }
+.wm-cs-badge[data-type="defense"] { color: #f87171; border-color: rgba(248, 113, 113, 0.3); }
+.wm-cs-badge[data-type="tech"] { color: #34d399; border-color: rgba(52, 211, 153, 0.3); }
+.wm-cs-badge[data-type="finance"] { color: #fbbf24; border-color: rgba(251, 191, 36, 0.3); }
+.wm-cs-badge[data-type="intel"] { color: #c084fc; border-color: rgba(192, 132, 252, 0.3); }
+.wm-cs-badge[data-type="research"] { color: #22d3ee; border-color: rgba(34, 211, 238, 0.3); }
+.wm-cs-badge[data-type="nuclear"] { color: #fb923c; border-color: rgba(251, 146, 60, 0.3); }
+.wm-cs-badge[data-type="cyber"] { color: #a78bfa; border-color: rgba(167, 139, 250, 0.3); }
+.wm-cs-badge[data-type="space"] { color: #818cf8; border-color: rgba(129, 140, 248, 0.3); }
+
+/* ── Toggle switch ── */
+
+.wm-cs-toggle {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  background: var(--border, #333);
+  border-radius: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s;
+  border: none;
+  padding: 0;
+}
+
+.wm-cs-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: var(--text-dim, #9aa0a6);
+  border-radius: 50%;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.wm-cs-toggle.on {
+  background: rgba(52, 211, 153, 0.3);
+}
+
+.wm-cs-toggle.on::after {
+  transform: translateX(12px);
+  background: var(--green, #34d399);
+}
+
+/* ── Row action buttons ── */
+
+.wm-cs-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.wm-cs-action-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border, #333);
+  color: var(--text-dim, #9aa0a6);
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.wm-cs-action-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary, #e8eaed);
+}
+
+.wm-cs-action-btn.wm-cs-delete:hover {
+  background: rgba(248, 113, 113, 0.1);
+  color: var(--semantic-critical, #f87171);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+/* ── Empty state ── */
+
+.wm-cs-empty {
+  font-size: 11px;
+  color: var(--text-faint, #888);
+  padding: 16px 8px;
+  text-align: center;
+  border: 1px dashed rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+}
+
+/* ── Add/Edit form ── */
+
+.wm-cs-form {
+  border: 1px solid rgba(96, 165, 250, 0.2);
+  border-radius: 8px;
+  padding: 12px;
+  background: rgba(96, 165, 250, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wm-cs-form-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eaed);
+}
+
+.wm-cs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wm-cs-field-row {
+  display: flex;
+  gap: 8px;
+}
+
+.wm-cs-field-row .wm-cs-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-cs-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eaed);
+}
+
+.wm-cs-label-optional {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--text-faint, #888);
+  margin-left: 4px;
+}
+
+.wm-cs-input,
+.wm-cs-select {
+  background: var(--bg, #1a1a1a);
+  border: 1px solid var(--border, #333);
+  color: var(--text-primary, #e8eaed);
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 4px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.wm-cs-input:focus,
+.wm-cs-select:focus {
+  outline: none;
+  border-color: var(--text-dim, #9aa0a6);
+}
+
+.wm-cs-input::placeholder {
+  color: var(--text-faint, #888);
+}
+
+.wm-cs-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wm-cs-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border, #333);
+  color: var(--text-primary, #e8eaed);
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 11px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.wm-cs-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.wm-cs-btn-primary {
+  background: rgba(96, 165, 250, 0.15);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #60a5fa;
+}
+
+.wm-cs-btn-primary:hover {
+  background: rgba(96, 165, 250, 0.25);
+}
+
+.wm-cs-error {
+  font-size: 10px;
+  color: var(--semantic-critical, #f87171);
+  padding: 2px 0;
+}

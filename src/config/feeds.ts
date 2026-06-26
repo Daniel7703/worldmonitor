@@ -1121,6 +1121,18 @@ export const INTEL_SOURCES: Feed[] = [
   { name: 'EU ISS', url: rss('https://news.google.com/rss/search?q=site:iss.europa.eu+when:7d&hl=en-US&gl=US&ceid=US:en'), type: 'intl' },
 ];
 
+export function findFeedUrl(name: string): string | undefined {
+  for (const f of INTEL_SOURCES) {
+    if (f.name === name) return typeof f.url === 'string' ? f.url : f.url.en;
+  }
+  for (const feeds of Object.values(CANONICAL_FEEDS)) {
+    for (const f of feeds) {
+      if (f.name === name) return typeof f.url === 'string' ? f.url : f.url.en;
+    }
+  }
+  return undefined;
+}
+
 // Default-enabled sources per panel (Tier 1+2 priority, ≥8 per panel)
 export const DEFAULT_ENABLED_SOURCES: Record<string, string[]> = {
   politics: ['BBC World', 'Guardian World', 'AP News', 'Reuters World', 'CNN World'],

@@ -48,6 +48,7 @@ import {
 import { resolveNewsCategories, enabledNewsCategoryKeys } from '@/config/feed-resolution';
 import { VARIANT_META } from '@/config/variant-meta';
 import { isDesktopRuntime } from '@/services/runtime';
+import { getCustomSourceNames } from '@/services/custom-sources-service';
 import {
   MISSION_PRESETS,
   applyMissionPresetToState,
@@ -2073,6 +2074,7 @@ export class EventHandlerManager implements AppModule {
     const categories = resolveNewsCategories(FEEDS, CANONICAL_FEEDS, enabledNewsCategoryKeys(this.ctx.newsPanels, this.ctx.panels, this.ctx.panelSettings));
     categories.forEach(({ feeds }) => feeds.forEach(f => sources.add(f.name)));
     INTEL_SOURCES.forEach(f => sources.add(f.name));
+    getCustomSourceNames().forEach(name => sources.add(name));
     return Array.from(sources).sort((a, b) => a.localeCompare(b));
   }
 
