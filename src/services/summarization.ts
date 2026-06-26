@@ -17,6 +17,8 @@ import { getCurrentLanguage } from './i18n';
 import { NewsServiceClient, type SummarizeArticleResponse } from '@/generated/client/worldmonitor/news/v1/service_client';
 import { createCircuitBreaker } from '@/utils';
 import { buildSummaryCacheKey } from '@/utils/summary-cache-key';
+import { createLlmAwareFetch } from '@/utils/llm-fetch';
+import { hasApiKey } from './llm-config-service';
 
 export type SummarizationProvider = 'ollama' | 'groq' | 'openrouter' | 'browser' | 'cache';
 
@@ -43,7 +45,9 @@ export interface SummarizeOptions {
 
 // ── Sebuf client (replaces direct fetch to /api/{provider}-summarize) ──
 
-const newsClient = new NewsServiceClient(getRpcBaseUrl(), { fetch: (...args) => globalThis.fetch(...args) });
+const newsClient = new NewsServiceClient(getRpcBaseUrl(), {
+  fetch: createLlmAwareFetch('summarize-article'),
+});
 const summaryBreaker = createCircuitBreaker<SummarizeArticleResponse>({ name: 'News Summarization', cacheTtlMs: 0 });
 
 const summaryResultBreaker = createCircuitBreaker<SummarizationResult | null>({
@@ -59,14 +63,17 @@ const emptySummaryFallback: SummarizeArticleResponse = { summary: '', provider: 
 
 interface ApiProviderDef {
   featureId: RuntimeFeatureId;
-  provider: SummarizationProvider;
+  provider: string;
   label: string;
 }
 
 const API_PROVIDERS: ApiProviderDef[] = [
   { featureId: 'aiOllama',      provider: 'ollama',     label: 'Ollama' },
-  { featureId: 'aiGroq',        provider: 'groq',       label: 'Groq AI' },
+  { featureId: 'aiGroq',        provider: 'groq',       label: 'Groq' },
   { featureId: 'aiOpenRouter',  provider: 'openrouter', label: 'OpenRouter' },
+  { featureId: 'aiDeepSeek',    provider: 'deepseek',   label: 'DeepSeek' },
+  { featureId: 'aiDashScope',   provider: 'dashscope',  label: '百炼' },
+  { featureId: 'aiZhipu',       provider: 'zhipu',      label: '智谱' },
 ];
 
 let lastAttemptedProvider = 'none';
@@ -80,7 +87,7 @@ async function tryApiProvider(
   lang?: string,
   bodies?: string[],
 ): Promise<SummarizationResult | null> {
-  if (!isFeatureAvailable(providerDef.featureId)) return null;
+  if (!hasApiKey(providerDef.provider) && !isFeatureAvailable(providerDef.featureId)) return null;
   lastAttemptedProvider = providerDef.provider;
   try {
     const resp: SummarizeArticleResponse = await summaryBreaker.execute(async () => {
@@ -336,7 +343,7 @@ export async function translateText(
 
   const totalSteps = API_PROVIDERS.length;
   for (const [i, providerDef] of API_PROVIDERS.entries()) {
-    if (!isFeatureAvailable(providerDef.featureId)) continue;
+    if (!hasApiKey(providerDef.provider) && !isFeatureAvailable(providerDef.featureId)) continue;
 
     onProgress?.(i + 1, totalSteps, `Translating with ${providerDef.label}...`);
     try {

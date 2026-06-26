@@ -57,6 +57,7 @@ import { buildDependencyGraph } from '@/services/infrastructure-cascade';
 import { getActiveFrameworkForPanel, subscribeFrameworkChange } from '@/services/analysis-framework-store';
 import { fetchMultiSectorExposure, fetchCountryProducts, fetchMultiSectorCostShock } from '@/services/supply-chain';
 import { getImfCountryBundle, buildImfEconomicIndicators, type ImfCountryBundle } from '@/services/imf-country-data';
+import { createLlmAwareFetch } from '@/utils/llm-fetch';
 
 type IntlDisplayNamesCtor = new (
   locales: string | string[],
@@ -778,11 +779,14 @@ export class CountryIntelManager implements AppModule {
       params.set('framework', framework.slice(0, 2000));
     }
 
-    const resp = await fetch(toApiUrl(`/api/intelligence/v1/get-country-intel-brief?${params.toString()}`), {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: this.ctx.countryBriefPage?.signal,
-    });
+    const resp = await createLlmAwareFetch('get-country-intel-brief')(
+      toApiUrl(`/api/intelligence/v1/get-country-intel-brief?${params.toString()}`),
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: this.ctx.countryBriefPage?.signal,
+      },
+    );
     if (!resp.ok) return { brief: '', sources: [] };
 
     const body = (await resp.json()) as {

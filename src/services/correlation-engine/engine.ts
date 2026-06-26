@@ -10,6 +10,7 @@ import type {
 import { haversineKm } from '@/utils/distance';
 import { IntelligenceServiceClient } from '@/generated/client/worldmonitor/intelligence/v1/service_client';
 import { premiumFetch } from '@/services/premium-fetch';
+import { wrapWithLlmHeaders } from '@/utils/llm-fetch';
 import { hasPremiumAccess } from '@/services/panel-gating';
 
 const LLM_SCORE_THRESHOLD = 60;
@@ -35,7 +36,9 @@ export class CorrelationEngine {
     // premiumFetch — deductSituation is in PREMIUM_RPC_PATHS. globalThis.fetch
     // (the generated default) would 401 signed-in browser pros so the LLM
     // assessment never lands. See #3242 review HIGH(new) #1 for the bug class.
-    this.intelligenceClient = new IntelligenceServiceClient('', { fetch: premiumFetch });
+    this.intelligenceClient = new IntelligenceServiceClient('', {
+      fetch: wrapWithLlmHeaders(premiumFetch, 'deduct-situation'),
+    });
   }
 
   registerAdapter(adapter: DomainAdapter): void {

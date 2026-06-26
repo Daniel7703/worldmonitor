@@ -4,6 +4,7 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { postProcessAnalystHtml } from '@/utils/analyst-markdown';
 import { premiumFetch } from '@/services/premium-fetch';
+import { wrapWithLlmHeaders } from '@/utils/llm-fetch';
 import { trackAnalystControlAction } from '@/services/analytics';
 import { h, replaceChildren, setTrustedHtml, trustedHtml, type TrustedHtml } from '@/utils/dom-utils';
 import {
@@ -486,7 +487,7 @@ export class ChatAnalystPanel extends Panel {
     this.streamAbort = new AbortController();
 
     try {
-      const res = await premiumFetch(API_URL, {
+      const res = await wrapWithLlmHeaders(premiumFetch, 'chat-analyst')(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

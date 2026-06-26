@@ -7,13 +7,16 @@ import {
 import { getMarketWatchlistEntries } from '@/services/market-watchlist';
 import { runThrottledTargetRequests } from '@/services/throttled-target-requests';
 import { premiumFetch } from '@/services/premium-fetch';
+import { wrapWithLlmHeaders } from '@/utils/llm-fetch';
 import { isProUser } from '@/services/widget-store';
 import {
   selectStockAnalysisTargets,
   type StockAnalysisTarget,
 } from '@/services/stock-analysis-targets';
 
-const client = new MarketServiceClient(getRpcBaseUrl(), { fetch: premiumFetch });
+const client = new MarketServiceClient(getRpcBaseUrl(), {
+  fetch: wrapWithLlmHeaders(premiumFetch, 'analyze-stock'),
+});
 
 export type StockAnalysisResult = AnalyzeStockResponse;
 

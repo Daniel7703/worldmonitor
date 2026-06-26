@@ -3,6 +3,7 @@ import { getRpcBaseUrl } from '@/services/rpc-client';
 import { premiumFetch } from '@/services/premium-fetch';
 import { IntelligenceServiceClient } from '@/generated/client/worldmonitor/intelligence/v1/service_client';
 import { h, replaceChildren, setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { wrapWithLlmHeaders } from '@/utils/llm-fetch';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type { NewsItem, DeductContextDetail } from '@/types';
@@ -13,7 +14,10 @@ import { FrameworkSelector } from './FrameworkSelector';
 import { extractDeductionProbability } from './deduction-probability';
 
 // deduct-situation + list-market-implications are premium-gated.
-const client = new IntelligenceServiceClient(getRpcBaseUrl(), { fetch: premiumFetch });
+// wrapWithLlmHeaders injects x-llm-* headers from the unified LLM config.
+const client = new IntelligenceServiceClient(getRpcBaseUrl(), {
+  fetch: wrapWithLlmHeaders(premiumFetch, 'deduct-situation'),
+});
 
 const COOLDOWN_MS = 5_000;
 
