@@ -62,6 +62,9 @@ export class NewsPanel extends Panel {
   // Optional risk score getter: computes 0-100 score per cluster for badge display
   private riskScoreGetter: ((cluster: ClusteredEvent) => number | null) | null = null;
 
+  /** Per-cluster LLM summaries keyed by primaryTitle (populated async, fire-and-forget) */
+  private clusterSummaries = new Map<string, string>();
+
   public setRiskScoreGetter(fn: (cluster: ClusteredEvent) => number | null): void {
     this.riskScoreGetter = fn;
   }
@@ -439,10 +442,40 @@ export class NewsPanel extends Panel {
       if (requestId !== this.renderRequestId) return;
       const enriched = await enrichWithVelocityML(clusters);
       this.renderClusters(enriched);
+
+      const summaryTitles = enriched.slice(0, 8).map(c => c.primaryTitle);
+      void this.generateClusterSummaries(summaryTitles).then(() => {
+        if (requestId !== this.renderRequestId) return;
+        this.renderClusters(enriched);
+      });
     } catch (error) {
       if (requestId !== this.renderRequestId) return;
       // Keep already-rendered flat list visible when clustering fails.
       console.warn('[NewsPanel] Failed to cluster news, keeping flat list:', error);
+    }
+  }
+
+  private async generateClusterSummaries(titles: string[]): Promise<void> {
+    const MAX_CONCURRENT = 5;
+    const MAX_CLUSTERS = 8;
+    const capped = titles.slice(0, MAX_CLUSTERS);
+
+    for (let i = 0; i < capped.length; i += MAX_CONCURRENT) {
+      const batch = capped.slice(i, i + MAX_CONCURRENT);
+      const results = await Promise.allSettled(
+        batch.map(title => generateSummary([title, title], undefined, undefined, getCurrentLanguage()))
+      );
+      for (const [j, result] of results.entries()) {
+        if (result.status === 'fulfilled') {
+          const value = result.value;
+          if (value?.summary) {
+            const title = batch[j];
+            if (title !== undefined) {
+              this.clusterSummaries.set(title, value.summary);
+            }
+          }
+        }
+      }
     }
   }
 
@@ -703,6 +736,8 @@ export class NewsPanel extends Panel {
       isNew ? 'item-new' : '',
     ].filter(Boolean).join(' ');
 
+    const summary = this.clusterSummaries.get(cluster.primaryTitle);
+
     return `
       <div class="${itemClasses}" ${cluster.monitorColor ? `style="border-inline-start-color: ${escapeHtml(cluster.monitorColor)}"` : ''} data-cluster-id="${escapeHtml(cluster.id)}" data-news-id="${escapeHtml(cluster.primaryLink)}">
         <div class="item-source">
@@ -719,6 +754,7 @@ export class NewsPanel extends Panel {
           ${riskBadge}
         </div>
         <a class="item-title" href="${sanitizeUrl(cluster.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(cluster.primaryTitle)}</a>
+        ${summary ? `<div class="item-summary">${escapeHtml(summary)}</div>` : ''}
         <div class="cluster-meta">
           <span class="top-sources">${topSourcesHtml}</span>
           <span class="item-time">${formatTime(cluster.lastUpdated)}</span>

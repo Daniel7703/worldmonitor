@@ -11,10 +11,11 @@ import { getTheaterPostureSummaries } from '@/services/military-surge';
 import { getCachedPosture } from '@/services/cached-theater-posture';
 import { isMobileDevice } from '@/utils';
 import { escapeHtml, sanitizeUrl, unsafeRawHtml } from '@/utils/sanitize';
+import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
 import { collectBriefSources, normalizeCachedBriefSources, renderBriefSourcesFooter, type BriefSource } from '@/utils/brief-sources';
 import { SITE_VARIANT } from '@/config';
 import { deletePersistentCache, getPersistentCache, setPersistentCache } from '@/services/persistent-cache';
-import { t } from '@/services/i18n';
+import { t, getCurrentLanguage } from '@/services/i18n';
 import { isDesktopRuntime } from '@/services/runtime';
 import { getAiFlowSettings, isAnyAiProviderEnabled, subscribeAiFlowChange } from '@/services/ai-flow-settings';
 import { getActiveFrameworkForPanel, subscribeFrameworkChange } from '@/services/analysis-framework-store';
@@ -46,6 +47,9 @@ export class InsightsPanel extends Panel {
   private updateGeneration = 0;
   private static readonly BRIEF_COOLDOWN_MS = 120000; // 2 min cooldown (API has limits)
   private static readonly BRIEF_CACHE_KEY = 'summary:world-brief';
+
+  /** Per-story LLM summaries keyed by primaryTitle (populated async, fire-and-forget) */
+  private storySummaries = new Map<string, string>();
 
   constructor() {
     super({
@@ -177,6 +181,30 @@ export class InsightsPanel extends Panel {
     return selected;
   }
 
+  private async generateStorySummaries(titles: string[]): Promise<void> {
+    const MAX_CONCURRENT = 5;
+    const MAX_STORIES = 8;
+    const capped = titles.slice(0, MAX_STORIES);
+
+    for (let i = 0; i < capped.length; i += MAX_CONCURRENT) {
+      const batch = capped.slice(i, i + MAX_CONCURRENT);
+      const results = await Promise.allSettled(
+        batch.map(title => generateSummary([title, title], undefined, undefined, getCurrentLanguage()))
+      );
+      for (const [j, result] of results.entries()) {
+        if (result.status === 'fulfilled') {
+          const value = result.value;
+          if (value?.summary) {
+            const title = batch[j];
+            if (title !== undefined) {
+              this.storySummaries.set(title, value.summary);
+            }
+          }
+        }
+      }
+    }
+  }
+
   private setProgress(step: number, total: number, message: string): void {
     const percent = Math.round((step / total) * 100);
     this.setSafeContent(unsafeRawHtml(`
@@ -305,6 +333,20 @@ export class InsightsPanel extends Panel {
 
       this.setDataBadge('live');
       this.renderServerInsights({ ...serverInsights, topStories: sortedStories }, sentiments);
+
+      const serverStoryTitles = sortedStories.slice(0, 8).map(s => s.primaryTitle);
+      const serverSentiments = sentiments;
+      const serverStories = sortedStories;
+      void this.generateStorySummaries(serverStoryTitles).then(() => {
+        if (this.updateGeneration !== thisGeneration) return;
+        const storiesContainer = this.content.querySelector('.insights-stories');
+        if (storiesContainer) {
+          setTrustedHtml(storiesContainer, trustedHtml(
+            this.renderServerStories(serverStories, serverSentiments),
+            'insights-server-story-summaries-rerender',
+          ));
+        }
+      });
     } catch (error) {
       console.error('[InsightsPanel] Server path error, falling back:', error);
       await this.updateFromClient(clusters, thisGeneration);
@@ -474,6 +516,20 @@ export class InsightsPanel extends Panel {
         worldBrief,
         this.cachedBriefSources.length > 0 ? this.cachedBriefSources : currentBriefSources,
       );
+
+      const clientItems = importantItems;
+      const clientSentiments = sentiments;
+      const storyTitles = clientItems.map(item => item.cluster.primaryTitle);
+      void this.generateStorySummaries(storyTitles).then(() => {
+        if (this.updateGeneration !== thisGeneration) return;
+        const storiesContainer = this.content.querySelector('.insights-stories');
+        if (storiesContainer) {
+          setTrustedHtml(storiesContainer, trustedHtml(
+            this.renderBreakingStories(clientItems, clientSentiments),
+            'insights-breaking-story-summaries-rerender',
+          ));
+        }
+      });
     } catch (error) {
       console.error('[InsightsPanel] Error:', error);
       this.showError();
@@ -503,7 +559,7 @@ export class InsightsPanel extends Panel {
       ${statsHtml}
       <div class="insights-section">
         <div class="insights-section-title">${t('components.insights.breakingConfirmed')}</div>
-        ${breakingHtml}
+        <div class="insights-stories">${breakingHtml}</div>
       </div>
       ${missedHtml}
     `, 'legacy Panel.setContent() migration'));
@@ -533,7 +589,7 @@ export class InsightsPanel extends Panel {
       ${statsHtml}
       <div class="insights-section">
         <div class="insights-section-title">${t('components.insights.breakingConfirmed')}</div>
-        ${storiesHtml}
+        <div class="insights-stories">${storiesHtml}</div>
       </div>
       ${missedHtml}
     `, 'legacy Panel.setContent() migration'));
@@ -566,12 +622,15 @@ export class InsightsPanel extends Panel {
         badges.push(`<span class="insight-badge velocity ${safeThreat}">${escapeHtml(story.category)}</span>`);
       }
 
+      const summary = this.storySummaries.get(story.primaryTitle);
+
       return `
         <div class="insight-story">
           <div class="insight-story-header">
             <span class="insight-sentiment-dot ${sentimentClass}"></span>
             <span class="insight-story-title">${escapeHtml(story.primaryTitle.slice(0, 100))}${story.primaryTitle.length > 100 ? '...' : ''}</span>
           </div>
+          ${summary ? `<div class="insight-story-summary">${escapeHtml(summary)}</div>` : ''}
           ${badges.length > 0 ? `<div class="insight-badges">${badges.join('')}</div>` : ''}
         </div>
       `;
@@ -647,12 +706,15 @@ export class InsightsPanel extends Panel {
         badges.push(`<span class="insight-badge alert">⚠ ${t('components.insights.alert')}</span>`);
       }
 
+      const summary = this.storySummaries.get(cluster.primaryTitle);
+
       return `
         <div class="insight-story">
           <div class="insight-story-header">
             <span class="insight-sentiment-dot ${sentimentClass}"></span>
             <span class="insight-story-title">${escapeHtml(cluster.primaryTitle.slice(0, 100))}${cluster.primaryTitle.length > 100 ? '...' : ''}</span>
           </div>
+          ${summary ? `<div class="insight-story-summary">${escapeHtml(summary)}</div>` : ''}
           ${badges.length > 0 ? `<div class="insight-badges">${badges.join('')}</div>` : ''}
         </div>
       `;

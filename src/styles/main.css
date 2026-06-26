@@ -3985,6 +3985,13 @@ body.live-news-fullscreen-active .panels-grid > *:not(.live-news-fullscreen) {
   color: var(--accent);
 }
 
+.item-summary {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  padding: 4px 0 2px 0;
+}
+
 .item-time {
   font-size: 9px;
   color: var(--text-dim);
@@ -17330,6 +17337,14 @@ a.prediction-link:hover {
   font-size: 11px;
   color: var(--text);
   line-height: 1.4;
+}
+
+.insight-story-summary {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  padding: 4px 0 2px;
+  margin-top: 2px;
 }
 
 .insight-badges {
