@@ -3,6 +3,9 @@ import type { RuntimeSecretKey, RuntimeFeatureId } from './runtime-config';
 export const SIGNUP_URLS: Partial<Record<RuntimeSecretKey, string>> = {
   GROQ_API_KEY: 'https://console.groq.com/keys',
   OPENROUTER_API_KEY: 'https://openrouter.ai/settings/keys',
+  DEEPSEEK_API_KEY: 'https://platform.deepseek.com/api_keys',
+  DASHSCOPE_API_KEY: 'https://bailian.console.aliyun.com/',
+  ZHIPU_API_KEY: 'https://open.bigmodel.cn/usercenter/apikeys',
   EXA_API_KEYS: 'https://dashboard.exa.ai/api-keys',
   BRAVE_API_KEYS: 'https://api-dashboard.search.brave.com/app/keys',
   SERPAPI_API_KEYS: 'https://serpapi.com/manage-api-key',
@@ -39,6 +42,9 @@ export const MASKED_SENTINEL = '__WM_MASKED__';
 export const HUMAN_LABELS: Record<RuntimeSecretKey, string> = {
   GROQ_API_KEY: 'Groq API Key',
   OPENROUTER_API_KEY: 'OpenRouter API Key',
+  DEEPSEEK_API_KEY: 'DeepSeek API Key',
+  DASHSCOPE_API_KEY: '百炼 (DashScope) API Key',
+  ZHIPU_API_KEY: '智谱 (Zhipu) API Key',
   EXA_API_KEYS: 'Exa API Keys',
   BRAVE_API_KEYS: 'Brave Search API Keys',
   SERPAPI_API_KEYS: 'SerpAPI Keys',
@@ -76,7 +82,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     id: 'ai',
     label: 'AI & Summarization',
-    features: ['aiOllama', 'aiGroq', 'aiOpenRouter'],
+    features: ['aiOllama', 'aiGroq', 'aiOpenRouter', 'aiDeepSeek', 'aiDashScope', 'aiZhipu'],
   },
   {
     id: 'economy',

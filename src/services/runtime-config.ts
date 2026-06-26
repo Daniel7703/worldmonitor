@@ -4,6 +4,9 @@ import { invokeTauri } from './tauri-bridge';
 export type RuntimeSecretKey =
   | 'GROQ_API_KEY'
   | 'OPENROUTER_API_KEY'
+  | 'DEEPSEEK_API_KEY'
+  | 'DASHSCOPE_API_KEY'
+  | 'ZHIPU_API_KEY'
   | 'EXA_API_KEYS'
   | 'BRAVE_API_KEYS'
   | 'SERPAPI_API_KEYS'
@@ -33,6 +36,9 @@ export type RuntimeSecretKey =
 export type RuntimeFeatureId =
   | 'aiGroq'
   | 'aiOpenRouter'
+  | 'aiDeepSeek'
+  | 'aiDashScope'
+  | 'aiZhipu'
   | 'stockNewsSearchExa'
   | 'stockNewsSearchBrave'
   | 'stockNewsSearchSerpApi'
@@ -90,6 +96,9 @@ function getSidecarSecretValidateUrl(): string {
 const defaultToggles: Record<RuntimeFeatureId, boolean> = {
   aiGroq: true,
   aiOpenRouter: true,
+  aiDeepSeek: true,
+  aiDashScope: true,
+  aiZhipu: true,
   stockNewsSearchExa: true,
   stockNewsSearchBrave: true,
   stockNewsSearchSerpApi: true,
@@ -136,6 +145,27 @@ export const RUNTIME_FEATURES: RuntimeFeatureDefinition[] = [
     description: 'Secondary LLM provider for AI summary fallback.',
     requiredSecrets: ['OPENROUTER_API_KEY'],
     fallback: 'Falls back to local browser model only.',
+  },
+  {
+    id: 'aiDeepSeek',
+    name: 'DeepSeek summarization',
+    description: 'DeepSeek 大模型 (Chat V3 / Reasoner R1).',
+    requiredSecrets: ['DEEPSEEK_API_KEY'],
+    fallback: 'Falls back to other configured LLM providers.',
+  },
+  {
+    id: 'aiDashScope',
+    name: '百炼 (阿里云) summarization',
+    description: '阿里云百炼平台，通义千问系列模型.',
+    requiredSecrets: ['DASHSCOPE_API_KEY'],
+    fallback: 'Falls back to other configured LLM providers.',
+  },
+  {
+    id: 'aiZhipu',
+    name: '智谱 GLM summarization',
+    description: '智谱 AI GLM 系列模型.',
+    requiredSecrets: ['ZHIPU_API_KEY'],
+    fallback: 'Falls back to other configured LLM providers.',
   },
   {
     id: 'stockNewsSearchExa',

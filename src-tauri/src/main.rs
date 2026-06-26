@@ -29,9 +29,12 @@ const MENU_HELP_DEVTOOLS_ID: &str = "help.devtools";
 const TRUSTED_WINDOWS: [&str; 3] = ["main", "settings", "live-channels"];
 const DESKTOP_SHARED_SECRET_KEY: &str = "WM_DESKTOP_SHARED_SECRET";
 const BUILD_TIME_SIDECAR_ENV_KEYS: [&str; 2] = ["CONVEX_URL", DESKTOP_SHARED_SECRET_KEY];
-const SUPPORTED_SECRET_KEYS: [&str; 29] = [
+const SUPPORTED_SECRET_KEYS: [&str; 32] = [
     "GROQ_API_KEY",
     "OPENROUTER_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "ZHIPU_API_KEY",
     "TAVILY_API_KEYS",
     "BRAVE_API_KEYS",
     "SERPAPI_API_KEYS",
