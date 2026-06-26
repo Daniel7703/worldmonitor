@@ -10,6 +10,7 @@ import { escapeHtml } from '@/utils/sanitize';
 import { trackLanguageChange } from '@/services/analytics';
 import { exportSettings, importSettings, type ImportResult } from '@/utils/settings-persistence';
 import { getSyncState, getLastSyncAt, syncNow, isCloudSyncEnabled } from '@/utils/cloud-prefs-sync';
+import { renderLlmConfigSettings } from '@/components/LlmConfigSettings';
 
 const SYNC_STATE_LABELS: Record<string, string> = {
   synced: 'Synced', pending: 'Pending', syncing: 'Syncing\u2026',
@@ -248,9 +249,9 @@ export function renderPreferences(host: PreferencesHost): PreferencesResult {
     headlineDisabled,
   );
 
-  html += `</div></details>`;
+  html += `<div id="wm-llm-config-mount" class="wm-llm-config-section"></div>`;
 
-  // ── Analysis Frameworks group ──
+  html += `</div></details>`;
   html += `<details class="wm-pref-group">`;
   html += `<summary>${t('components.insights.analysisFrameworksLabel')}</summary>`;
   html += `<div class="wm-pref-group-content">`;
@@ -672,6 +673,12 @@ export function renderPreferences(host: PreferencesHost): PreferencesResult {
         }
         const syncPollId = setInterval(() => updateSyncStatusUI(container), 2000);
         signal.addEventListener('abort', () => clearInterval(syncPollId));
+      }
+
+      const llmConfigMount = container.querySelector<HTMLElement>('#wm-llm-config-mount');
+      if (llmConfigMount) {
+        const cleanupLlmConfig = renderLlmConfigSettings(llmConfigMount);
+        signal.addEventListener('abort', () => cleanupLlmConfig());
       }
 
       return () => ac.abort();

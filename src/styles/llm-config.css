@@ -1,0 +1,382 @@
+/* ============ LLM Configuration Settings ============ */
+
+.wm-llm-config {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── Fields ── */
+
+.wm-llm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.wm-llm-field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eaed);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wm-llm-hint {
+  font-size: 10px;
+  color: var(--text-dim, #9aa0a6);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.wm-llm-mb-2 {
+  margin-bottom: 8px;
+}
+
+/* ── Inputs ── */
+
+.wm-llm-input {
+  background: var(--bg, #1a1a1a);
+  border: 1px solid var(--border, #333);
+  color: var(--text-primary, #e8eaed);
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  border-radius: 4px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.wm-llm-input:focus {
+  outline: none;
+  border-color: var(--text-dim, #9aa0a6);
+}
+
+.wm-llm-input-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.wm-llm-input-row .wm-llm-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Select ── */
+
+.wm-llm-select {
+  margin-top: 0;
+}
+
+/* ── Buttons ── */
+
+.wm-llm-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border, #333);
+  color: var(--text-primary, #e8eaed);
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+
+.wm-llm-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.wm-llm-btn-primary {
+  background: rgba(96, 165, 250, 0.15);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #60a5fa;
+}
+
+.wm-llm-btn-primary:hover {
+  background: rgba(96, 165, 250, 0.25);
+}
+
+.wm-llm-btn-danger {
+  color: var(--semantic-critical, #f87171);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+.wm-llm-btn-danger:hover {
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.wm-llm-btn-small {
+  padding: 3px 8px;
+  font-size: 10px;
+}
+
+.wm-llm-btn-icon {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+/* ── Status indicators ── */
+
+.wm-llm-status {
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 0;
+}
+
+.wm-llm-status-ok {
+  color: var(--green, #34d399);
+}
+
+.wm-llm-status-warn {
+  color: var(--color-warn, #fbbf24);
+}
+
+/* ── Links ── */
+
+.wm-llm-link {
+  display: inline-block;
+  font-size: 10px;
+  color: #60a5fa;
+  text-decoration: none;
+  margin-top: 2px;
+}
+
+.wm-llm-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Scenario rows ── */
+
+.wm-llm-scenario-row {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wm-llm-scenario-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wm-llm-scenario-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-llm-scenario-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary, #e8eaed);
+}
+
+.wm-llm-scenario-desc {
+  font-size: 10px;
+  color: var(--text-dim, #9aa0a6);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.wm-llm-scenario-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.wm-llm-toggle-label {
+  font-size: 10px;
+  color: var(--text-dim, #9aa0a6);
+  white-space: nowrap;
+}
+
+.wm-llm-scenario-overrides {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* ── Slider ── */
+
+.wm-llm-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wm-llm-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #333;
+  border-radius: 2px;
+  outline: none;
+}
+
+.wm-llm-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #60a5fa;
+  cursor: pointer;
+}
+
+.wm-llm-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #60a5fa;
+  cursor: pointer;
+  border: none;
+}
+
+.wm-llm-slider-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eaed);
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Checkboxes ── */
+
+.wm-llm-checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-dim, #9aa0a6);
+  cursor: pointer;
+}
+
+.wm-llm-checkbox-inline input[type="checkbox"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+.wm-llm-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-primary, #e8eaed);
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.wm-llm-checkbox-row input[type="checkbox"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+/* ── Custom provider list ── */
+
+.wm-llm-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.wm-llm-provider-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.wm-llm-provider-item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wm-llm-provider-item-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary, #e8eaed);
+}
+
+.wm-llm-provider-item-meta {
+  font-size: 10px;
+  color: var(--text-dim, #9aa0a6);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-llm-provider-item-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.wm-llm-empty {
+  font-size: 11px;
+  color: var(--text-faint, #888);
+  padding: 8px 0;
+  text-align: center;
+}
+
+/* ── Custom provider form ── */
+
+.wm-llm-custom-form {
+  border: 1px solid rgba(96, 165, 250, 0.2);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  background: rgba(96, 165, 250, 0.03);
+}
+
+.wm-llm-form-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e8eaed);
+  margin-bottom: 8px;
+}
+
+.wm-llm-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* ── Models list ── */
+
+.wm-llm-models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.wm-llm-model-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.wm-llm-model-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  padding: 5px 8px;
+}
