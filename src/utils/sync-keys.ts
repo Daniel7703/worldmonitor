@@ -19,6 +19,10 @@ export const CLOUD_SYNC_KEYS = [
   'wm-globe-visual-preset',
   'wm-stream-quality',
   'wm-ai-flow-cloud-llm',
+  // LLM provider/model selections and scenario overrides (no API keys).
+  'wm-llm-config',
+  'wm-custom-sources',
+  'wm-source-overrides',
   // Sister AI-flow toggles. Without these, the user's "Browser Local Model"
   // and "Headline Memory" prefs reset per variant and disagree with the
   // already-synced Cloud AI toggle — e.g. Headline Memory left on for the
