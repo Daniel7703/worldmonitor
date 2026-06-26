@@ -102,6 +102,15 @@ export function warmHealthCache(): void {
   if (typeof process !== 'undefined' && process.env?.OPENROUTER_API_KEY) {
     providerUrls.push('https://openrouter.ai/api/v1/chat/completions');
   }
+  if (typeof process !== 'undefined' && process.env?.DEEPSEEK_API_KEY) {
+    providerUrls.push('https://api.deepseek.com/v1/chat/completions');
+  }
+  if (typeof process !== 'undefined' && process.env?.DASHSCOPE_API_KEY) {
+    providerUrls.push('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions');
+  }
+  if (typeof process !== 'undefined' && process.env?.ZHIPU_API_KEY) {
+    providerUrls.push('https://open.bigmodel.cn/api/paas/v4/chat/completions');
+  }
 
   for (const url of providerUrls) {
     void isProviderAvailable(url);

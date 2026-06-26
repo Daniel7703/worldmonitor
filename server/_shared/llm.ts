@@ -9,9 +9,21 @@ export interface ProviderCredentials {
   extraBody?: Record<string, unknown>;
 }
 
-export type LlmProviderName = 'ollama' | 'groq' | 'openrouter' | 'generic';
+export type LlmProviderName = 'ollama' | 'groq' | 'openrouter' | 'generic' | 'deepseek' | 'dashscope' | 'zhipu';
 
 export interface ProviderCredentialOverrides {
+  model?: string;
+}
+
+/**
+ * Runtime LLM overrides — typically sourced from user config or request headers.
+ * Allows callers to inject an API key and/or model selection at call time,
+ * overriding the server's env-var defaults.
+ */
+export interface RuntimeLlmOverrides {
+  /** User-provided API key (overrides env var for the selected provider). */
+  apiKey?: string;
+  /** User-selected model (overrides provider default). */
   model?: string;
 }
 
@@ -25,8 +37,8 @@ function isLocalDeployment(): boolean {
 }
 
 export function getProviderCredentials(
-  provider: string,
-  overrides: ProviderCredentialOverrides = {},
+  provider: LlmProviderName,
+  overrides: RuntimeLlmOverrides = {},
 ): ProviderCredentials | null {
   if (provider === 'ollama') {
     const baseUrl = process.env.OLLAMA_API_URL;
@@ -45,23 +57,23 @@ export function getProviderCredentials(
     }
 
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const apiKey = process.env.OLLAMA_API_KEY;
+    const apiKey = overrides.apiKey ?? process.env.OLLAMA_API_KEY;
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
     return {
       apiUrl: new URL('/v1/chat/completions', baseUrl).toString(),
-      model: overrides.model || process.env.OLLAMA_MODEL || 'llama3.1:8b',
+      model: overrides.model ?? process.env.OLLAMA_MODEL ?? 'llama3.1:8b',
       headers,
       extraBody: { think: false },
     };
   }
 
   if (provider === 'groq') {
-    const apiKey = process.env.GROQ_API_KEY;
+    const apiKey = overrides.apiKey ?? process.env.GROQ_API_KEY;
     if (!apiKey) return null;
     return {
       apiUrl: 'https://api.groq.com/openai/v1/chat/completions',
-      model: overrides.model || 'llama-3.1-8b-instant',
+      model: overrides.model ?? 'llama-3.1-8b-instant',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -70,11 +82,11 @@ export function getProviderCredentials(
   }
 
   if (provider === 'openrouter') {
-    const apiKey = process.env.OPENROUTER_API_KEY;
+    const apiKey = overrides.apiKey ?? process.env.OPENROUTER_API_KEY;
     if (!apiKey) return null;
     return {
       apiUrl: 'https://openrouter.ai/api/v1/chat/completions',
-      model: overrides.model || 'google/gemini-2.5-flash',
+      model: overrides.model ?? 'google/gemini-2.5-flash',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -84,14 +96,54 @@ export function getProviderCredentials(
     };
   }
 
+  if (provider === 'deepseek') {
+    const apiKey = overrides.apiKey ?? process.env.DEEPSEEK_API_KEY;
+    if (!apiKey) return null;
+    const baseUrl = 'https://api.deepseek.com';
+    return {
+      apiUrl: `${baseUrl}/v1/chat/completions`,
+      model: overrides.model ?? 'deepseek-chat',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    };
+  }
+
+  if (provider === 'dashscope') {
+    const apiKey = overrides.apiKey ?? process.env.DASHSCOPE_API_KEY;
+    if (!apiKey) return null;
+    return {
+      apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+      model: overrides.model ?? 'qwen-plus',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    };
+  }
+
+  if (provider === 'zhipu') {
+    const apiKey = overrides.apiKey ?? process.env.ZHIPU_API_KEY;
+    if (!apiKey) return null;
+    return {
+      apiUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+      model: overrides.model ?? 'glm-4-plus',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    };
+  }
+
   // Generic OpenAI-compatible endpoint via LLM_API_URL/LLM_API_KEY/LLM_MODEL
   if (provider === 'generic') {
     const apiUrl = process.env.LLM_API_URL;
-    const apiKey = process.env.LLM_API_KEY;
+    const apiKey = overrides.apiKey ?? process.env.LLM_API_KEY;
     if (!apiUrl || !apiKey) return null;
     return {
       apiUrl,
-      model: overrides.model || process.env.LLM_MODEL || 'gpt-3.5-turbo',
+      model: overrides.model ?? process.env.LLM_MODEL ?? 'gpt-3.5-turbo',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -124,8 +176,39 @@ export function stripThinkingTags(text: string): string {
 }
 
 
-const PROVIDER_CHAIN = ['ollama', 'groq', 'openrouter', 'generic'] as const;
+export const PROVIDER_CHAIN = ['ollama', 'groq', 'openrouter', 'deepseek', 'dashscope', 'zhipu', 'generic'] as const;
 const PROVIDER_SET = new Set<string>(PROVIDER_CHAIN);
+
+export function isValidProvider(name: string): name is LlmProviderName {
+  return PROVIDER_SET.has(name);
+}
+
+/**
+ * Parse runtime LLM preferences from HTTP request headers.
+ * Client sends these when user has configured custom LLM settings.
+ */
+export function parseRuntimeLlmHeaders(headers: Headers): RuntimeLlmOverrides | undefined {
+  const providerId = headers.get('x-llm-provider');
+  const modelId = headers.get('x-llm-model');
+  const apiKey = headers.get('x-llm-api-key');
+
+  if (!providerId && !modelId && !apiKey) return undefined;
+
+  return {
+    ...(apiKey && { apiKey }),
+    ...(modelId && { model: modelId }),
+  };
+}
+
+/**
+ * Resolve which provider to use based on runtime prefs and env defaults.
+ */
+export function resolveRuntimeProvider(
+  _runtimePrefs: RuntimeLlmOverrides | undefined,
+  defaultProvider: LlmProviderName,
+): LlmProviderName {
+  return defaultProvider;
+}
 
 export interface LlmCallOptions {
   messages: Array<{ role: string; content: string }>;
@@ -141,6 +224,10 @@ export interface LlmCallOptions {
   validate?: (content: string) => boolean;
   /** Optional text to append to the system message (index 0). Appended as \n\n---\n\n<systemAppend>. No-op if no system message at index 0. */
   systemAppend?: string;
+  /** Runtime overrides from user config/request headers (API key + model). */
+  runtimeOverrides?: RuntimeLlmOverrides;
+  /** Optional scenario ID for logging/tracing. */
+  scenarioId?: string;
 }
 
 export interface LlmCallResult {
@@ -369,6 +456,7 @@ export async function callLlm(opts: LlmCallOptions): Promise<LlmCallResult | nul
     stripThinkingTags: shouldStrip = true,
     validate,
     systemAppend,
+    runtimeOverrides,
   } = opts;
 
   let messages = rawMessages;
@@ -386,8 +474,9 @@ export async function callLlm(opts: LlmCallOptions): Promise<LlmCallResult | nul
   const providers = resolveProviderChain({ forcedProvider, providerOrder });
 
   for (const providerName of providers) {
-    const creds = getProviderCredentials(providerName, {
-      model: modelOverrides?.[providerName as LlmProviderName],
+    const creds = getProviderCredentials(providerName as LlmProviderName, {
+      apiKey: runtimeOverrides?.apiKey,
+      model: runtimeOverrides?.model ?? modelOverrides?.[providerName as LlmProviderName],
     });
     if (!creds) {
       if (forcedProvider) return null;
