@@ -229,14 +229,7 @@ export class LiveWebcamsPanel extends Panel {
     return this.feeds.filter(f => f.region === this.regionFilter);
   }
 
-  private static readonly ALL_GRID_IDS = ['jerusalem', 'middle-east', 'kyiv', 'washington'];
-
   private get gridFeeds(): WebcamFeed[] {
-    if (this.regionFilter === 'all') {
-      return LiveWebcamsPanel.ALL_GRID_IDS
-        .map(id => this.feeds.find(f => f.id === id))
-        .filter((f): f is WebcamFeed => !!f);
-    }
     return this.filteredFeeds.slice(0, MAX_GRID_CELLS);
   }
 
@@ -662,6 +655,27 @@ export class LiveWebcamsPanel extends Panel {
     });
 
     this.content.appendChild(grid);
+    this.appendSwitcher();
+  }
+
+  private appendSwitcher(): void {
+    const switcher = document.createElement('div');
+    switcher.className = 'webcam-switcher';
+
+    this.filteredFeeds.forEach(feed => {
+      const btn = document.createElement('button');
+      btn.className = `webcam-feed-btn${feed.id === this.activeFeed.id ? ' active' : ''}`;
+      btn.textContent = feed.city;
+      btn.addEventListener('click', () => {
+        trackWebcamSelected(feed.id, feed.city, 'switcher');
+        this.activeFeed = feed;
+        this.savePrefs();
+        this.render();
+      });
+      switcher.appendChild(btn);
+    });
+
+    this.content.appendChild(switcher);
   }
 
   private renderSingle(): void {
