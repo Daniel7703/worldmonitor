@@ -168,8 +168,8 @@ export class StrategicPosturePanel extends Panel {
       const { vessels } = await fetchMilitaryVessels();
       console.log(`[StrategicPosturePanel] Got ${vessels.length} total military vessels`);
       if (vessels.length === 0) {
-        // AIS stream hasn't accumulated data yet — restore from cache
-        this.restoreVesselCounts();
+        // AIS stream hasn't accumulated data yet — preserve server-provided
+        // vessel counts and only recalculate posture levels.
         recalcPostureWithVessels(this.postures);
         return;
       }
