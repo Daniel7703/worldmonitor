@@ -158,6 +158,8 @@ export class LiveWebcamsPanel extends Panel {
 
   // UI
   private fullscreenBtn: HTMLButtonElement | null = null;
+  private muteBtn: HTMLButtonElement | null = null;
+  private isMuted = true;
   private isFullscreen = false;
   private readonly forceSingleView = !isDesktopRuntime() && isMobileDevice();
   private readonly EMBED_READY_TIMEOUT_MS = 15000;
@@ -176,6 +178,7 @@ export class LiveWebcamsPanel extends Panel {
     this.activeFeed = this.feeds.find(f => f.id === prefs.activeFeedId) ?? this.feeds[0] ?? WEBCAM_FEEDS[0]!;
 
     this.createFullscreenButton();
+    this.createMuteButton();
     this.createToolbar();
     this.setupIntersectionObserver();
     this.setupIdleDetection();
@@ -219,6 +222,39 @@ export class LiveWebcamsPanel extends Panel {
   private boundFullscreenEscHandler = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && this.isFullscreen) this.toggleFullscreen();
   };
+
+  private createMuteButton(): void {
+    this.muteBtn = document.createElement('button');
+    this.muteBtn.className = 'live-mute-btn';
+    this.muteBtn.title = 'Unmute';
+    this.updateMuteIcon();
+    this.muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMute();
+    });
+    const header = this.element.querySelector('.panel-header');
+    header?.appendChild(this.muteBtn);
+  }
+
+  private updateMuteIcon(): void {
+    if (!this.muteBtn) return;
+    this.muteBtn.title = this.isMuted ? 'Unmute' : 'Mute';
+    setTrustedHtml(this.muteBtn, trustedHtml(this.isMuted
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>', "legacy direct innerHTML migration"));
+  }
+
+  private toggleMute(): void {
+    this.isMuted = !this.isMuted;
+    this.updateMuteIcon();
+    const cmd = this.isMuted ? 'mute' : 'unMute';
+    this.iframes.forEach(iframe => {
+      iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: cmd, args: '' }), '*');
+    });
+    this.biliPlayers.forEach(({ video }) => {
+      video.muted = this.isMuted;
+    });
+  }
 
   private savePrefs(): void {
     saveWebcamPrefs({
