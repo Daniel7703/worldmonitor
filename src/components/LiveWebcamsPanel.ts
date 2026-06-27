@@ -724,7 +724,7 @@ export class LiveWebcamsPanel extends Panel {
     this.filteredFeeds.forEach(feed => {
       const btn = document.createElement('button');
       btn.className = `webcam-feed-btn${feed.id === this.activeFeed.id ? ' active' : ''}`;
-      btn.textContent = feed.city;
+      btn.textContent = this.feedLabel(feed);
       btn.addEventListener('click', () => {
         trackWebcamSelected(feed.id, feed.city, 'switcher');
         this.activeFeed = feed;
@@ -735,6 +735,11 @@ export class LiveWebcamsPanel extends Panel {
     });
 
     this.content.appendChild(switcher);
+  }
+
+  private feedLabel(feed: WebcamFeed): string {
+    const name = feed.channelHandle || (feed.bilibiliRoomId ? `B站 ${feed.bilibiliRoomId}` : '');
+    return name ? `${feed.city} ${name}` : feed.city;
   }
 
   private renderSingle(): void {
@@ -765,7 +770,7 @@ export class LiveWebcamsPanel extends Panel {
     this.filteredFeeds.forEach(feed => {
       const btn = document.createElement('button');
       btn.className = `webcam-feed-btn${feed.id === this.activeFeed.id ? ' active' : ''}`;
-      btn.textContent = feed.city;
+      btn.textContent = this.feedLabel(feed);
       btn.addEventListener('click', () => {
         trackWebcamSelected(feed.id, feed.city, 'single');
         this.activeFeed = feed;
