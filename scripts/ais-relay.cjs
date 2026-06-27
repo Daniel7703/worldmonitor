@@ -27,6 +27,7 @@ const crypto = require('crypto');
 const v8 = require('v8');
 const { WebSocketServer, WebSocket } = require('ws');
 const { parseProxyConfig, resolveProxyString } = require('./_proxy-utils.cjs');
+const _redisAdapter = require('./_redis-adapter.cjs');
 const { countryNameToIso2 } = require('./shared/country-name-to-iso2.cjs');
 const parseProxyUrl = parseProxyConfig;
 
@@ -197,20 +198,17 @@ if (RELAY_SHARED_SECRET && ALLOW_UNAUTHENTICATED_RELAY) {
 // ─────────────────────────────────────────────────────────────
 const UPSTASH_REDIS_REST_URL = process.env.UPSTASH_REDIS_REST_URL || '';
 const UPSTASH_REDIS_REST_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
-const UPSTASH_ENABLED = !!(
-  UPSTASH_REDIS_REST_URL &&
-  UPSTASH_REDIS_REST_TOKEN &&
-  UPSTASH_REDIS_REST_URL.startsWith('https://')
-);
+const UPSTASH_ENABLED = _redisAdapter.MODE !== 'memory';
 const RELAY_ENV_PREFIX = process.env.RELAY_ENV ? `${process.env.RELAY_ENV}:` : '';
 const OREF_REDIS_KEY = `${RELAY_ENV_PREFIX}relay:oref:history:v1`;
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
 
-if (UPSTASH_REDIS_REST_URL && !UPSTASH_REDIS_REST_URL.startsWith('https://')) {
-  console.warn('[Relay] UPSTASH_REDIS_REST_URL must start with https:// — Redis disabled');
-}
-if (UPSTASH_ENABLED) {
-  console.log(`[Relay] Upstash Redis enabled (key: ${OREF_REDIS_KEY})`);
+if (_redisAdapter.MODE === 'memory') {
+  console.log('[Relay] Redis: in-memory mode (set REDIS_URL or UPSTASH_REDIS_REST_URL for persistence)');
+} else if (_redisAdapter.MODE === 'redis') {
+  console.log(`[Relay] Redis: standard TCP (${process.env.REDIS_URL})`);
+} else {
+  console.log(`[Relay] Redis: Upstash REST (key: ${OREF_REDIS_KEY})`);
 }
 
 function upstashGet(key, onFailure) {
@@ -411,6 +409,21 @@ function upstashSetNx(key, value, ttlSeconds) {
   });
 }
 
+upstashGet = function(key, onFailure) {
+  return _redisAdapter.get(key).then(v => {
+    if (v === null && onFailure) onFailure('null result');
+    return v;
+  }).catch(e => {
+    if (onFailure) onFailure(e && e.message || String(e));
+    return null;
+  });
+};
+upstashSet = _redisAdapter.set;
+upstashExpire = _redisAdapter.expire;
+upstashMGet = _redisAdapter.mget;
+upstashLpush = _redisAdapter.lpush;
+upstashSetNx = _redisAdapter.setNx;
+
 // ─────────────────────────────────────────────────────────────
 // Boot-seed freshness guard
 //
@@ -493,28 +506,7 @@ function startBootSeedLoop(label, metaKey, intervalMs, seedFn, onInitialError, o
 }
 
 function upstashDel(key) {
-  return new Promise((resolve) => {
-    if (!UPSTASH_ENABLED) return resolve(false);
-    const url = new URL('/', UPSTASH_REDIS_REST_URL);
-    const body = JSON.stringify(['DEL', key]);
-    const req = https.request(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      timeout: 5000,
-    }, (resp) => {
-      let data = '';
-      resp.on('data', (chunk) => { data += chunk; });
-      resp.on('end', () => {
-        try { resolve(JSON.parse(data)?.result === 1); } catch { resolve(false); }
-      });
-    });
-    req.on('error', () => resolve(false));
-    req.on('timeout', () => { req.destroy(); resolve(false); });
-    req.end(body);
-  });
+  return _redisAdapter.del(key);
 }
 
 // ─────────────────────────────────────────────────────────────

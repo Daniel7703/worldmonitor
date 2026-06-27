@@ -33,6 +33,21 @@ function hasRemoteRedisConfig(): boolean {
   return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 }
 
+const _memStore = new Map<string, { value: unknown; expires: number }>();
+
+function memGet(key: string): unknown | null {
+  const entry = _memStore.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expires) { _memStore.delete(key); return null; }
+  return entry.value;
+}
+
+function memSet(key: string, value: unknown, ttlSeconds: number): boolean {
+  _memStore.set(key, { value, expires: Date.now() + ttlSeconds * 1000 });
+  if (_memStore.size > 500) { const oldest = _memStore.keys().next().value; if (oldest) _memStore.delete(oldest); }
+  return true;
+}
+
 /**
  * Environment-based key prefix to avoid collisions when multiple deployments
  * share the same Upstash Redis instance (M-6 fix).
@@ -73,7 +88,10 @@ async function readCachedJson(key: string, raw = false): Promise<CacheReadResult
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return { status: 'miss' };
+  if (!url || !token) {
+    const memVal = memGet(raw ? key : prefixKey(key));
+    return memVal != null ? { status: 'hit', value: memVal } : { status: 'miss' };
+  }
   try {
     const finalKey = raw ? key : prefixKey(key);
     const resp = await fetch(`${url}/get/${encodeURIComponent(finalKey)}`, {
@@ -192,7 +210,9 @@ export async function setCachedJson(key: string, value: unknown, ttlSeconds: num
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return false;
+  if (!url || !token) {
+    return memSet(raw ? key : prefixKey(key), value, ttlSeconds);
+  }
   try {
     const finalKey = raw ? key : prefixKey(key);
     // Atomic SET with EX — single call avoids race between SET and EXPIRE (C-3 fix).
