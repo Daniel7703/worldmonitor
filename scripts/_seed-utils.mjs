@@ -444,6 +444,13 @@ export async function writeFreshnessMetadata(domain, resource, count, source, tt
 export async function readCanonicalEnvelopeMeta(canonicalKey) {
   try {
     const { url, token } = getRedisCredentials();
+    if (url === '__tcp__') {
+      const v = await _redisAdapter.get(canonicalKey);
+      if (!v || typeof v !== 'object') return null;
+      const seed = v._seed;
+      if (!seed || typeof seed.recordCount !== 'number' || seed.recordCount <= 0) return null;
+      return { fetchedAt: seed.fetchedAt, recordCount: seed.recordCount, state: seed.state, maxContentAgeMin: seed.maxContentAgeMin, newestItemAt: seed.newestItemAt, oldestItemAt: seed.oldestItemAt };
+    }
     const resp = await fetch(`${url}/get/${encodeURIComponent(canonicalKey)}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(5_000),
@@ -653,6 +660,7 @@ export function shouldEnvelopeKey(key) {
 export async function writeExtraKey(key, data, ttl, envelopeMeta) {
   const { url, token } = getRedisCredentials();
   const value = envelopeMeta && shouldEnvelopeKey(key) ? buildEnvelope({ ...envelopeMeta, data }) : data;
+  if (url === '__tcp__') { await _redisAdapter.set(key, value, ttl); console.log(`  Extra key ${key}: written`); return; }
   const payload = JSON.stringify(value);
   const resp = await fetch(url, {
     method: 'POST',
@@ -669,6 +677,7 @@ export async function writeSeedMeta(dataKey, recordCount, metaKeyOverride, metaT
   const metaKey = metaKeyOverride || `seed-meta:${dataKey.replace(/:v\d+$/, '')}`;
   const meta = { fetchedAt: Date.now(), recordCount: recordCount ?? 0 };
   const metaTtl = metaTtlSeconds ?? 86400 * 7;
+  if (url === '__tcp__') { await _redisAdapter.set(metaKey, meta, metaTtl); return; }
   const resp = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -684,6 +693,10 @@ export async function writeExtraKeyWithMeta(key, data, ttl, recordCount, metaKey
 }
 
 export async function extendExistingTtl(keys, ttlSeconds = 600) {
+  if (process.env.REDIS_URL) {
+    try { for (const k of keys) await _redisAdapter.expire(k, ttlSeconds); console.log(`  Extended TTL on ${keys.length} key(s) (${ttlSeconds}s)`); } catch (e) { console.error(`  TTL extension failed: ${e.message}`); }
+    return;
+  }
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
@@ -1149,6 +1162,9 @@ export async function fetchYahooFxRates(fxSymbols, fallbacks) {
  * Returns null on any error — scripts must handle first-run (no prev data).
  */
 export async function readSeedSnapshot(canonicalKey) {
+  if (process.env.REDIS_URL) {
+    try { const v = await _redisAdapter.get(canonicalKey); if (!v) return null; return unwrapEnvelope(typeof v === 'string' ? JSON.parse(v) : v).data; } catch { return null; }
+  }
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
