@@ -608,7 +608,9 @@ export class LiveWebcamsPanel extends Panel {
 
       const label = document.createElement('div');
       label.className = 'webcam-cell-label';
-      setTrustedHtml(label, trustedHtml(`<span class="webcam-live-dot"></span><span class="webcam-city">${escapeHtml(feed.city.toUpperCase())}</span>`, "legacy direct innerHTML migration"));
+      const channelName = feed.bilibiliRoomId ? `B站 ${feed.bilibiliRoomId}` : feed.channelHandle;
+      const labelText = feed.city.toUpperCase() + (channelName ? ' ' + channelName : '');
+      setTrustedHtml(label, trustedHtml(`<span class="webcam-live-dot"></span><span class="webcam-city">${escapeHtml(labelText)}</span>`, "legacy direct innerHTML migration"));
 
       if (desktop) {
         // On desktop, clicks pass through label (pointer-events:none in CSS)
