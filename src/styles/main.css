@@ -3295,13 +3295,26 @@ body.live-news-fullscreen-active .panels-grid > *:not(.live-news-fullscreen) {
 .webcam-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  grid-auto-rows: minmax(140px, 1fr);
   gap: 2px;
   flex: 1;
   min-height: 0;
-  height: 0;
+  overflow-y: auto;
   background: #000;
-  overflow: hidden;
+  scrollbar-width: thin;
+}
+
+.webcam-grid::-webkit-scrollbar {
+  width: 4px;
+}
+
+.webcam-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.webcam-grid::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
 }
 
 .webcam-cell {

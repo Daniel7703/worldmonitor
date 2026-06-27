@@ -55,8 +55,6 @@ export const WEBCAM_FEEDS: WebcamFeed[] = [
   { id: 'space-walk', city: 'Space', country: 'Space', region: 'space', channelHandle: '@NASA', fallbackVideoId: 'fO9e9jnhYK8' },
 ];
 
-const MAX_GRID_CELLS = 4;
-
 // Eco mode pauses streams after inactivity to save CPU/bandwidth.
 const ECO_IDLE_PAUSE_MS = IDLE_PAUSE_MS;
 const IDLE_ACTIVITY_EVENTS = ['mousedown', 'keydown', 'scroll', 'touchstart', 'mousemove'] as const;
@@ -230,7 +228,7 @@ export class LiveWebcamsPanel extends Panel {
   }
 
   private get gridFeeds(): WebcamFeed[] {
-    return this.filteredFeeds.slice(0, MAX_GRID_CELLS);
+    return this.filteredFeeds;
   }
 
   private createToolbar(): void {
@@ -408,9 +406,9 @@ export class LiveWebcamsPanel extends Panel {
     iframe.title = `${feed.city} live webcam`;
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture; storage-access';
     iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.setAttribute('loading', 'lazy');
     if (!isDesktopRuntime()) {
       iframe.allowFullscreen = true;
-      iframe.setAttribute('loading', 'lazy');
     }
     return iframe;
   }
