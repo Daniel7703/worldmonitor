@@ -844,6 +844,96 @@ function hlsProxyPlugin(): Plugin {
   };
 }
 
+function bilibiliLivePlugin(): Plugin {
+  return {
+    name: 'bilibili-live',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/bilibili/live')) return next();
+
+        const url = new URL(req.url, 'http://localhost');
+        const roomId = url.searchParams.get('room_id');
+        if (!roomId) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(JSON.stringify({ error: 'Missing room_id' }));
+          return;
+        }
+
+        const headers = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'application/json, text/plain, */*',
+          'Referer': 'https://live.bilibili.com/',
+          'Origin': 'https://live.bilibili.com',
+        };
+
+        try {
+          const infoRes = await fetch(
+            `https://api.live.bilibili.com/room/v1/Room/get_info?room_id=${encodeURIComponent(roomId)}`,
+            { headers },
+          );
+          const infoData = await infoRes.json();
+          if (infoData.code !== 0) {
+            res.statusCode = 502;
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.end(JSON.stringify({ error: infoData.message || 'Bilibili API error' }));
+            return;
+          }
+
+          const { live_status, title, uname } = infoData.data;
+          const isLive = live_status === 1;
+
+          if (!isLive) {
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.end(JSON.stringify({ isLive: false, title: title || '', uname: uname || '', hlsUrl: null }));
+            return;
+          }
+
+          const playRes = await fetch(
+            `https://api.live.bilibili.com/xlive/web-room/v2/index/getRoomPlayInfo?room_id=${encodeURIComponent(roomId)}&protocol=0,1&format=0,1,2&codec=0,1&qn=0&platform=web`,
+            { headers },
+          );
+          const playData = await playRes.json();
+
+          let hlsUrl: string | null = null;
+          const streams = playData?.data?.playurl_info?.playurl?.stream;
+          if (Array.isArray(streams)) {
+            for (const s of streams) {
+              if (s.protocol_name !== 'http_hls') continue;
+              for (const fmt of s.format ?? []) {
+                for (const codec of fmt.codec ?? []) {
+                  const ui = codec.url_info?.[0];
+                  if (ui?.host && codec.base_url) {
+                    hlsUrl = ui.host + codec.base_url + (ui.extra ?? '');
+                    break;
+                  }
+                }
+                if (hlsUrl) break;
+              }
+              if (hlsUrl) break;
+            }
+          }
+
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(JSON.stringify({ isLive: true, title: title || '', uname: uname || '', hlsUrl }));
+        } catch (error: any) {
+          console.error('[bilibili-live]', roomId, error.message);
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(JSON.stringify({ error: 'Failed to fetch Bilibili live info', isLive: false, hlsUrl: null }));
+        }
+      });
+    },
+  };
+}
+
 function gpsjamDevPlugin(): Plugin {
   return {
     name: 'gpsjam-dev',
@@ -916,6 +1006,7 @@ export default defineConfig(({ mode }) => {
       rssProxyPlugin(),
       youtubeLivePlugin(),
       hlsProxyPlugin(),
+      bilibiliLivePlugin(),
       gpsjamDevPlugin(),
       sebufApiPlugin(),
       brotliPrecompressPlugin(),
