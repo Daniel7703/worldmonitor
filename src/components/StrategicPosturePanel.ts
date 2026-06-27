@@ -217,8 +217,6 @@ export class StrategicPosturePanel extends Panel {
       console.log('[StrategicPosturePanel] Augmented with', vessels.length, 'vessels, posture levels recalculated');
     } catch (error) {
       console.warn('[StrategicPosturePanel] Failed to fetch vessels:', error);
-      // Restore cached vessel counts if live fetch failed
-      this.restoreVesselCounts();
       recalcPostureWithVessels(this.postures);
     }
   }
@@ -241,29 +239,6 @@ export class StrategicPosturePanel extends Panel {
       }
       localStorage.setItem('wm:vesselPosture', JSON.stringify({ counts, ts: Date.now() }));
     } catch { /* quota exceeded or private mode */ }
-  }
-
-  private restoreVesselCounts(): void {
-    try {
-      const raw = localStorage.getItem('wm:vesselPosture');
-      if (!raw) return;
-      const { counts, ts } = JSON.parse(raw);
-      // Only use cache if < 30 minutes old
-      if (Date.now() - ts > 30 * 60 * 1000) return;
-      for (const p of this.postures) {
-        const cached = counts[p.theaterId];
-        if (cached) {
-          p.destroyers = cached.destroyers;
-          p.frigates = cached.frigates;
-          p.carriers = cached.carriers;
-          p.submarines = cached.submarines;
-          p.patrol = cached.patrol;
-          p.auxiliaryVessels = cached.auxiliaryVessels;
-          p.totalVessels = cached.totalVessels;
-        }
-      }
-      console.log('[StrategicPosturePanel] Restored cached vessel counts');
-    } catch { /* parse error */ }
   }
 
   public updatePostures(data: CachedTheaterPosture): void {
