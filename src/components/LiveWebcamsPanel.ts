@@ -8,6 +8,7 @@ import { getStreamQuality, subscribeStreamQualityChange } from '@/services/ai-fl
 import { isMobileDevice, loadFromStorage, saveToStorage } from '@/utils';
 import { getLiveStreamsAlwaysOn, subscribeLiveStreamsSettingsChange } from '@/services/live-stream-settings';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { fetchBilibiliLive } from '@/services/bilibili';
 
 
 export type WebcamRegion = 'middle-east' | 'europe' | 'asia' | 'americas' | 'space';
@@ -142,6 +143,7 @@ export class LiveWebcamsPanel extends Panel {
   private activeFeed: WebcamFeed = WEBCAM_FEEDS[0]!;
   private toolbar: HTMLElement | null = null;
   private iframes: HTMLIFrameElement[] = [];
+  private biliPlayers: { video: HTMLVideoElement; hls: { destroy: () => void } | null }[] = [];
   private iframeTrackers = new Map<HTMLIFrameElement, WebcamIframeTracker>();
   private observer: IntersectionObserver | null = null;
   private isVisible = false;
@@ -401,12 +403,17 @@ export class LiveWebcamsPanel extends Panel {
     return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&controls=0&modestbranding=1&playsinline=1&rel=0&enablejsapi=1&origin=${window.location.origin}${vq}`;
   }
 
-  private createIframe(feed: WebcamFeed): HTMLIFrameElement {
+  private createPlayer(feed: WebcamFeed): HTMLElement {
+    if (feed.bilibiliRoomId) {
+      return this.createBilibiliPlayer(feed);
+    }
+    return this.createYouTubeIframe(feed);
+  }
+
+  private createYouTubeIframe(feed: WebcamFeed): HTMLIFrameElement {
     const iframe = document.createElement('iframe');
     iframe.className = 'webcam-iframe';
-    iframe.src = feed.bilibiliRoomId
-      ? `https://live.bilibili.com/h5/${feed.bilibiliRoomId}`
-      : this.buildEmbedUrl(feed.fallbackVideoId);
+    iframe.src = this.buildEmbedUrl(feed.fallbackVideoId);
     iframe.title = `${feed.city} live webcam`;
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture; storage-access';
     iframe.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -415,6 +422,51 @@ export class LiveWebcamsPanel extends Panel {
       iframe.allowFullscreen = true;
     }
     return iframe;
+  }
+
+  private createBilibiliPlayer(feed: WebcamFeed): HTMLDivElement {
+    const container = document.createElement('div');
+    container.className = 'webcam-iframe webcam-bili-container';
+    container.style.cssText = 'position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;';
+
+    const loading = document.createElement('div');
+    loading.textContent = `${feed.city} — loading…`;
+    loading.style.cssText = 'color:var(--text-dim);font-size:12px;';
+    container.appendChild(loading);
+
+    const video = document.createElement('video');
+    video.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+
+    const entry = { video, hls: null as { destroy: () => void } | null };
+    this.biliPlayers.push(entry);
+
+    void (async () => {
+      const info = await fetchBilibiliLive(feed.bilibiliRoomId!);
+      if (!info.isLive || !info.hlsUrl) {
+        loading.textContent = info.isLive ? 'Stream URL unavailable' : `${feed.city} — offline`;
+        return;
+      }
+      const proxiedUrl = `/api/hls-proxy?url=${encodeURIComponent(info.hlsUrl)}`;
+      loading.remove();
+      container.appendChild(video);
+
+      const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
+      if (nativeHls) {
+        video.src = proxiedUrl;
+      } else {
+        const { default: Hls } = await import('hls.js');
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: true });
+        hls.loadSource(proxiedUrl);
+        hls.attachMedia(video);
+        entry.hls = hls;
+      }
+      video.play().catch(() => {});
+    })();
+
+    return container;
   }
 
   private findIframeBySource(source: MessageEventSource | null): HTMLIFrameElement | null {
@@ -473,7 +525,7 @@ export class LiveWebcamsPanel extends Panel {
       this.clearIframeTimeout(oldIframe);
       return;
     }
-    const freshIframe = this.createIframe(tracker.feed);
+    const freshIframe = this.createYouTubeIframe(tracker.feed);
     try {
       oldIframe.replaceWith(freshIframe);
     } catch {
@@ -642,19 +694,22 @@ export class LiveWebcamsPanel extends Panel {
       grid.appendChild(cell);
 
       if (desktop && i > 0) {
-        // Stagger iframe creation on desktop — WKWebView throttles concurrent autoplay.
         setTimeout(() => {
           if (!this.isVisible || this.isIdle) return;
-          const iframe = this.createIframe(feed);
-          cell.insertBefore(iframe, label);
-          this.iframes.push(iframe);
-          this.trackIframe(iframe, feed, cell);
+          const player = this.createPlayer(feed);
+          cell.insertBefore(player, label);
+          if (player instanceof HTMLIFrameElement) {
+            this.iframes.push(player);
+            this.trackIframe(player, feed, cell);
+          }
         }, i * 800);
       } else {
-        const iframe = this.createIframe(feed);
-        cell.insertBefore(iframe, label);
-        this.iframes.push(iframe);
-        this.trackIframe(iframe, feed, cell);
+        const player = this.createPlayer(feed);
+        cell.insertBefore(player, label);
+        if (player instanceof HTMLIFrameElement) {
+          this.iframes.push(player);
+          this.trackIframe(player, feed, cell);
+        }
       }
     });
 
@@ -689,10 +744,12 @@ export class LiveWebcamsPanel extends Panel {
     const wrapper = document.createElement('div');
     wrapper.className = 'webcam-single';
 
-    const iframe = this.createIframe(this.activeFeed);
-    wrapper.appendChild(iframe);
-    this.iframes.push(iframe);
-    this.trackIframe(iframe, this.activeFeed, wrapper);
+    const player = this.createPlayer(this.activeFeed);
+    wrapper.appendChild(player);
+    if (player instanceof HTMLIFrameElement) {
+      this.iframes.push(player);
+      this.trackIframe(player, this.activeFeed, wrapper);
+    }
 
     const switcher = document.createElement('div');
     switcher.className = 'webcam-switcher';
@@ -736,6 +793,13 @@ export class LiveWebcamsPanel extends Panel {
       }
     });
     this.iframes = [];
+    this.biliPlayers.forEach(({ video, hls }) => {
+      hls?.destroy();
+      video.pause();
+      video.src = '';
+      video.remove();
+    });
+    this.biliPlayers = [];
   }
 
   private setupIntersectionObserver(): void {
