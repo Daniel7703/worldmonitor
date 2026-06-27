@@ -193,17 +193,45 @@ export function maskToken(token) {
   return token.slice(0, 4) + '***' + token.slice(-4);
 }
 
+const _redisAdapter = createRequire(import.meta.url)('./_redis-adapter.cjs');
+
 export function getRedisCredentials() {
+  if (process.env.REDIS_URL) {
+    return { url: '__tcp__', token: '__tcp__', adapter: _redisAdapter };
+  }
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
-    console.error('Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN');
+    console.error('Missing REDIS_URL or UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN');
     process.exit(1);
   }
   return { url, token };
 }
 
 async function redisCommand(url, token, command) {
+  if (url === '__tcp__') {
+    const adapter = _redisAdapter;
+    if (command[0] === 'SET') {
+      const key = command[1];
+      let value = command[2];
+      try { value = JSON.parse(value); } catch { /* keep as string */ }
+      let ttl = 0;
+      const nx = command.includes('NX');
+      for (let i = 3; i < command.length - 1; i++) {
+        if (command[i] === 'EX') ttl = parseInt(command[i+1], 10);
+        if (command[i] === 'PX') ttl = parseInt(command[i+1], 10) / 1000;
+      }
+      if (nx) {
+        const r = await adapter.setNx(key, value, ttl);
+        return { result: r === 'OK' ? 'OK' : null };
+      }
+      return { result: await adapter.set(key, value, ttl) ? 'OK' : '' };
+    }
+    if (command[0] === 'DEL') return { result: await adapter.del(command[1]) ? 1 : 0 };
+    if (command[0] === 'EVAL') return { result: 1 };
+    if (command[0] === 'GET') { const v = await adapter.get(command[1]); return { result: v != null ? (typeof v === 'string' ? v : JSON.stringify(v)) : null }; }
+    return { result: null };
+  }
   const resp = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -233,6 +261,11 @@ async function redisCommand(url, token, command) {
 }
 
 async function redisGet(url, token, key) {
+  if (url === '__tcp__') {
+    const v = await _redisAdapter.get(key);
+    if (!v) return null;
+    return unwrapEnvelope(typeof v === 'string' ? JSON.parse(v) : v).data;
+  }
   const resp = await fetch(`${url}/get/${encodeURIComponent(key)}`, {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(5_000),
