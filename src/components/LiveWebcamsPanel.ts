@@ -53,6 +53,10 @@ export const WEBCAM_FEEDS: WebcamFeed[] = [
   { id: 'nasa-live', city: 'NASA TV', country: 'Space', region: 'space', channelHandle: '@NASA', fallbackVideoId: 'zPH5KtjJFaQ' },
   { id: 'space-x', city: 'SpaceX', country: 'Space', region: 'space', channelHandle: '@SpaceX', fallbackVideoId: 'fO9e9jnhYK8' },
   { id: 'space-walk', city: 'Space', country: 'Space', region: 'space', channelHandle: '@NASA', fallbackVideoId: 'fO9e9jnhYK8' },
+  // Bilibili live (verified 2026-06-27, replace room IDs with scenic/camera streams when found)
+  { id: 'bili-lpl', city: 'Shanghai', country: 'China', region: 'asia', channelHandle: 'LPL电竞直播', fallbackVideoId: '', bilibiliRoomId: '7734200' },
+  { id: 'bili-music', city: 'Online', country: 'China', region: 'asia', channelHandle: '24小时电子音乐', fallbackVideoId: '', bilibiliRoomId: '6413866' },
+  { id: 'bili-official', city: 'Shanghai', country: 'China', region: 'asia', channelHandle: 'B站官方直播', fallbackVideoId: '', bilibiliRoomId: '5440' },
 ];
 
 // Eco mode pauses streams after inactivity to save CPU/bandwidth.
