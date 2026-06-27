@@ -2207,8 +2207,8 @@ body.panel-resize-active iframe {
 .panel-info-tooltip {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
-  left: auto;
+  left: 0;
+  right: auto;
   transform: none;
   background: var(--border-subtle);
   border: 1px solid var(--border-strong);
@@ -2235,8 +2235,8 @@ body.panel-resize-active iframe {
   content: '';
   position: absolute;
   top: -6px;
-  right: 6px;
-  left: auto;
+  left: 6px;
+  right: auto;
   transform: none;
   border: 6px solid transparent;
   border-bottom-color: var(--border-strong);
@@ -2246,8 +2246,8 @@ body.panel-resize-active iframe {
   content: '';
   position: absolute;
   top: -4px;
-  right: 7px;
-  left: auto;
+  left: 7px;
+  right: auto;
   transform: none;
   border: 5px solid transparent;
   border-bottom-color: var(--border-subtle);
