@@ -971,31 +971,40 @@ export class DataLoaderManager implements AppModule {
           .map(protoItemToNewsItem)
           .filter(i => enabledNames.has(i.source));
 
-        ingestHeadlines(items.map(i => ({ title: i.title, pubDate: i.pubDate, source: i.source, link: i.link })));
+        // When the digest has 0 items for this category (server feeds returned
+        // empty or all items were dropped by the freshness floor), fall through
+        // to the per-feed fallback instead of rendering an empty panel. The
+        // client may have feeds the server digest doesn't cover, and direct
+        // fetching avoids a permanently empty panel during quiet news periods.
+        if (items.length > 0) {
+          ingestHeadlines(items.map(i => ({ title: i.title, pubDate: i.pubDate, source: i.source, link: i.link })));
 
-        // Skip client-side AI reclassification for digest items.
-        // The server already ran enrichWithAiCache() which checks the same Redis keys
-        // that classifyEvent writes to. Re-firing classifyEvent from every client wastes
-        // edge requests even when they're Redis cache hits.
+          // Skip client-side AI reclassification for digest items.
+          // The server already ran enrichWithAiCache() which checks the same Redis keys
+          // that classifyEvent writes to. Re-firing classifyEvent from every client wastes
+          // edge requests even when they're Redis cache hits.
 
-        checkBatchForBreakingAlerts(items);
-        this.flashMapForNews(items);
-        this.renderNewsForCategory(category, items);
+          checkBatchForBreakingAlerts(items);
+          this.flashMapForNews(items);
+          this.renderNewsForCategory(category, items);
 
-        this.ctx.statusPanel?.updateFeed(category.charAt(0).toUpperCase() + category.slice(1), {
-          status: 'ok',
-          itemCount: items.length,
-        });
+          this.ctx.statusPanel?.updateFeed(category.charAt(0).toUpperCase() + category.slice(1), {
+            status: 'ok',
+            itemCount: items.length,
+          });
 
-        if (panel && options.recordBaselineSample) {
-          try {
-            const baseline = await updateBaseline(`news:${category}`, items.length);
-            const deviation = calculateDeviation(items.length, baseline);
-            panel.setDeviation(deviation.zScore, deviation.percentChange, deviation.level);
-          } catch (e) { console.warn(`[Baseline] news:${category} write failed:`, e); }
+          if (panel && options.recordBaselineSample) {
+            try {
+              const baseline = await updateBaseline(`news:${category}`, items.length);
+              const deviation = calculateDeviation(items.length, baseline);
+              panel.setDeviation(deviation.zScore, deviation.percentChange, deviation.level);
+            } catch (e) { console.warn(`[Baseline] news:${category} write failed:`, e); }
+          }
+
+          return items;
         }
 
-        return items;
+        console.warn(`[News] Digest returned 0 items for "${category}", falling through to per-feed fallback`);
       }
 
       // Per-feed fallback: fetch each feed individually (first load or digest unavailable)

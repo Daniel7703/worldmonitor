@@ -208,7 +208,9 @@ export const VARIANT_FEEDS: Record<string, Record<string, ServerFeed[]>> = {
     ],
     unicorns: [
       { name: 'Unicorn News', url: gn('("unicorn startup" OR "unicorn valuation" OR "$1 billion valuation") when:7d') },
-      { name: 'Decacorn News', url: gn('("decacorn" OR "$10 billion valuation") startup when:14d') },
+      { name: 'CB Insights Unicorn', url: gn('site:cbinsights.com unicorn when:14d') },
+      { name: 'Decacorn News', url: gn('("decacorn" OR "$10 billion valuation" OR "$10B valuation") startup when:14d') },
+      { name: 'New Unicorns', url: gn('("becomes unicorn" OR "joins unicorn" OR "reaches unicorn" OR "achieved unicorn") when:14d') },
     ],
     accelerators: [
       { name: 'YC News', url: 'https://news.ycombinator.com/rss' },

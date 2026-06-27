@@ -10,20 +10,21 @@ import { getLiveStreamsAlwaysOn, subscribeLiveStreamsSettingsChange } from '@/se
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
 
 
-type WebcamRegion = 'middle-east' | 'europe' | 'asia' | 'americas' | 'space';
+export type WebcamRegion = 'middle-east' | 'europe' | 'asia' | 'americas' | 'space';
 
-interface WebcamFeed {
+export interface WebcamFeed {
   id: string;
   city: string;
   country: string;
   region: WebcamRegion;
   channelHandle: string;
   fallbackVideoId: string;
+  bilibiliRoomId?: string;
 }
 
 // Verified YouTube live stream IDs — validated Feb 2026 via title cross-check.
 // IDs may rotate; update when stale.
-const WEBCAM_FEEDS: WebcamFeed[] = [
+export const WEBCAM_FEEDS: WebcamFeed[] = [
   // Middle East — Jerusalem & Tehran adjacent (conflict hotspots)
   { id: 'jerusalem', city: 'Jerusalem', country: 'Israel', region: 'middle-east', channelHandle: '@TheWesternWall', fallbackVideoId: 'e34xb-Fbl0U' },
   { id: 'middle-east', city: 'Middle East', country: 'Multi', region: 'middle-east', channelHandle: '@MiddleEastCams', fallbackVideoId: 'oxT5R6I0N6E' },
@@ -71,21 +72,58 @@ interface WebcamPrefs {
   activeFeedId: string;
 }
 
-function loadWebcamPrefs(forceSingleView: boolean): WebcamPrefs {
+function loadWebcamPrefs(forceSingleView: boolean, feeds: WebcamFeed[]): WebcamPrefs {
   const stored = loadFromStorage<Partial<WebcamPrefs>>(STORAGE_KEYS.webcamPrefs, {});
   const region = stored.regionFilter as RegionFilter;
   const regionFilter = ALL_REGIONS.includes(region) ? region : 'all';
   const viewMode = forceSingleView ? 'single'
     : (stored.viewMode === 'grid' || stored.viewMode === 'single' ? stored.viewMode : 'grid');
-  const regionFeeds = regionFilter === 'all' ? WEBCAM_FEEDS
-    : WEBCAM_FEEDS.filter(f => f.region === regionFilter);
+  const regionFeeds = regionFilter === 'all' ? feeds
+    : feeds.filter(f => f.region === regionFilter);
   const matchedFeed = regionFeeds.find(f => f.id === stored.activeFeedId);
-  const activeFeedId = matchedFeed?.id ?? regionFeeds[0]?.id ?? WEBCAM_FEEDS[0]!.id;
+  const activeFeedId = matchedFeed?.id ?? regionFeeds[0]?.id ?? feeds[0]?.id ?? WEBCAM_FEEDS[0]!.id;
   return { regionFilter, viewMode, activeFeedId };
 }
 
 function saveWebcamPrefs(prefs: WebcamPrefs): void {
   saveToStorage(STORAGE_KEYS.webcamPrefs, prefs);
+}
+
+export const BUILTIN_WEBCAM_IDS = new Set(WEBCAM_FEEDS.map(f => f.id));
+
+export interface StoredWebcamFeeds {
+  order: string[];
+  custom?: WebcamFeed[];
+  hidden?: string[];
+}
+
+const DEFAULT_STORED_FEEDS: StoredWebcamFeeds = {
+  order: WEBCAM_FEEDS.map(f => f.id),
+};
+
+export function loadWebcamFeeds(): WebcamFeed[] {
+  const stored = loadFromStorage<StoredWebcamFeeds>(STORAGE_KEYS.webcamFeeds, DEFAULT_STORED_FEEDS);
+  const hidden = new Set(stored.hidden ?? []);
+  const feedMap = new Map<string, WebcamFeed>();
+  for (const f of WEBCAM_FEEDS) if (!hidden.has(f.id)) feedMap.set(f.id, { ...f });
+  for (const f of stored.custom ?? []) {
+    if (f.id && (f.channelHandle || f.bilibiliRoomId)) feedMap.set(f.id, { ...f });
+  }
+  const order = stored.order?.length ? stored.order : DEFAULT_STORED_FEEDS.order;
+  const result: WebcamFeed[] = [];
+  for (const id of order) {
+    const f = feedMap.get(id);
+    if (f) { result.push(f); feedMap.delete(id); }
+  }
+  for (const f of feedMap.values()) result.push(f);
+  return result;
+}
+
+export function saveWebcamFeeds(feeds: WebcamFeed[]): void {
+  const order = feeds.map(f => f.id);
+  const custom = feeds.filter(f => !BUILTIN_WEBCAM_IDS.has(f.id));
+  const hidden = WEBCAM_FEEDS.filter(b => !feeds.some(f => f.id === b.id)).map(b => b.id);
+  saveToStorage(STORAGE_KEYS.webcamFeeds, { order, custom, hidden });
 }
 
 interface WebcamIframeTracker {
@@ -98,6 +136,7 @@ interface WebcamIframeTracker {
 export class LiveWebcamsPanel extends Panel {
   private viewMode: ViewMode = 'grid';
   private regionFilter: RegionFilter = 'all';
+  private feeds: WebcamFeed[] = WEBCAM_FEEDS;
   private activeFeed: WebcamFeed = WEBCAM_FEEDS[0]!;
   private toolbar: HTMLElement | null = null;
   private iframes: HTMLIFrameElement[] = [];
@@ -119,15 +158,18 @@ export class LiveWebcamsPanel extends Panel {
   private readonly forceSingleView = !isDesktopRuntime() && isMobileDevice();
   private readonly EMBED_READY_TIMEOUT_MS = 15000;
   private boundEmbedMessageHandler: (e: MessageEvent) => void;
+  private manageModalOverlay: HTMLElement | null = null;
+  private boundManageEscHandler: ((e: KeyboardEvent) => void) | null = null;
 
   constructor() {
     super({ id: 'live-webcams', title: t('panels.liveWebcams'), className: 'panel-wide', closable: true, collapsible: true, infoTooltip: t('components.liveWebcams.infoTooltip') });
-    this.insertLiveCountBadge(WEBCAM_FEEDS.length);
+    this.feeds = loadWebcamFeeds();
+    this.insertLiveCountBadge(this.feeds.length);
 
-    const prefs = loadWebcamPrefs(this.forceSingleView);
+    const prefs = loadWebcamPrefs(this.forceSingleView, this.feeds);
     this.regionFilter = prefs.regionFilter;
     this.viewMode = prefs.viewMode;
-    this.activeFeed = WEBCAM_FEEDS.find(f => f.id === prefs.activeFeedId) ?? WEBCAM_FEEDS[0]!;
+    this.activeFeed = this.feeds.find(f => f.id === prefs.activeFeedId) ?? this.feeds[0] ?? WEBCAM_FEEDS[0]!;
 
     this.createFullscreenButton();
     this.createToolbar();
@@ -183,8 +225,8 @@ export class LiveWebcamsPanel extends Panel {
   }
 
   private get filteredFeeds(): WebcamFeed[] {
-    if (this.regionFilter === 'all') return WEBCAM_FEEDS;
-    return WEBCAM_FEEDS.filter(f => f.region === this.regionFilter);
+    if (this.regionFilter === 'all') return this.feeds;
+    return this.feeds.filter(f => f.region === this.regionFilter);
   }
 
   private static readonly ALL_GRID_IDS = ['jerusalem', 'middle-east', 'kyiv', 'washington'];
@@ -192,8 +234,8 @@ export class LiveWebcamsPanel extends Panel {
   private get gridFeeds(): WebcamFeed[] {
     if (this.regionFilter === 'all') {
       return LiveWebcamsPanel.ALL_GRID_IDS
-        .map(id => WEBCAM_FEEDS.find(f => f.id === id)!)
-        .filter(Boolean);
+        .map(id => this.feeds.find(f => f.id === id))
+        .filter((f): f is WebcamFeed => !!f);
     }
     return this.filteredFeeds.slice(0, MAX_GRID_CELLS);
   }
@@ -249,9 +291,80 @@ export class LiveWebcamsPanel extends Panel {
     viewGroup.appendChild(gridBtn);
     viewGroup.appendChild(singleBtn);
 
+    const manageBtn = document.createElement('button');
+    manageBtn.className = 'webcam-manage-btn';
+    manageBtn.title = t('components.webcams.manage') ?? 'Manage webcams';
+    manageBtn.textContent = '⚙';
+    manageBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openManageModal();
+    });
+
     this.toolbar.appendChild(regionGroup);
     this.toolbar.appendChild(viewGroup);
+    this.toolbar.appendChild(manageBtn);
     this.element.insertBefore(this.toolbar, this.content);
+  }
+
+  refreshFeeds(): void {
+    this.feeds = loadWebcamFeeds();
+    this.insertLiveCountBadge(this.feeds.length);
+    const feeds = this.filteredFeeds;
+    if (feeds.length > 0 && !feeds.includes(this.activeFeed)) {
+      this.activeFeed = feeds[0]!;
+    } else if (feeds.length === 0) {
+      this.activeFeed = WEBCAM_FEEDS[0]!;
+    }
+    this.render();
+  }
+
+  private openManageModal(): void {
+    if (this.manageModalOverlay) return;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'live-channels-modal-overlay';
+    overlay.setAttribute('aria-modal', 'true');
+
+    const modal = document.createElement('div');
+    modal.className = 'live-channels-modal';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'live-channels-modal-close';
+    closeBtn.setAttribute('aria-label', t('common.close') ?? 'Close');
+    setTrustedHtml(closeBtn, trustedHtml('&times;', "legacy direct innerHTML migration"));
+
+    const container = document.createElement('div');
+
+    modal.appendChild(closeBtn);
+    modal.appendChild(container);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    this.manageModalOverlay = overlay;
+
+    requestAnimationFrame(() => overlay.classList.add('active'));
+
+    import('@/webcam-manage-window').then(async ({ initWebcamManageWindow }) => {
+      await initWebcamManageWindow(container);
+    }).catch(console.error);
+
+    const close = () => {
+      overlay.remove();
+      this.manageModalOverlay = null;
+      if (this.boundManageEscHandler) {
+        document.removeEventListener('keydown', this.boundManageEscHandler);
+        this.boundManageEscHandler = null;
+      }
+      this.refreshFeeds();
+    };
+    this.boundManageEscHandler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) close();
+    });
+    document.addEventListener('keydown', this.boundManageEscHandler);
   }
 
   private setRegionFilter(filter: RegionFilter): void {
@@ -296,7 +409,9 @@ export class LiveWebcamsPanel extends Panel {
   private createIframe(feed: WebcamFeed): HTMLIFrameElement {
     const iframe = document.createElement('iframe');
     iframe.className = 'webcam-iframe';
-    iframe.src = this.buildEmbedUrl(feed.fallbackVideoId);
+    iframe.src = feed.bilibiliRoomId
+      ? `https://live.bilibili.com/h5/${feed.bilibiliRoomId}`
+      : this.buildEmbedUrl(feed.fallbackVideoId);
     iframe.title = `${feed.city} live webcam`;
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture; storage-access';
     iframe.referrerPolicy = 'strict-origin-when-cross-origin';

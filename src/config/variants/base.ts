@@ -108,6 +108,7 @@ export const STORAGE_KEYS = {
   mapMode: 'worldmonitor-map-mode',          // 'flat' | 'globe'
   activeChannel: 'worldmonitor-active-channel',
   webcamPrefs: 'worldmonitor-webcam-prefs',
+  webcamFeeds: 'worldmonitor-webcam-feeds',
 } as const;
 
 export type MapModePreference = 'flat' | 'globe';

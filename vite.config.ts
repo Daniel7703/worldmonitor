@@ -753,6 +753,97 @@ function youtubeLivePlugin(): Plugin {
   };
 }
 
+function hlsProxyPlugin(): Plugin {
+  return {
+    name: 'hls-proxy',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/hls-proxy')) {
+          return next();
+        }
+
+        const url = new URL(req.url, 'http://localhost');
+        const targetUrl = url.searchParams.get('url');
+        if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(JSON.stringify({ error: 'Missing or invalid url parameter' }));
+          return;
+        }
+
+        const isManifest = /\.m3u8?(\?|#|$)/i.test(targetUrl);
+        const timeoutMs = isManifest ? 12000 : 20000;
+
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), timeoutMs);
+          const response = await fetch(targetUrl, {
+            signal: controller.signal,
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+              'Accept': '*/*',
+            },
+            redirect: 'follow',
+          });
+          clearTimeout(timer);
+
+          if (!response.ok) {
+            res.statusCode = response.status;
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.end(JSON.stringify({ error: `Upstream returned ${response.status}` }));
+            return;
+          }
+
+          const contentType = response.headers.get('content-type') || '';
+          const isM3u8 = isManifest || contentType.toLowerCase().includes('mpegurl');
+
+          res.setHeader('Access-Control-Allow-Origin', '*');
+
+          if (isM3u8) {
+            const text = await response.text();
+            let basePath;
+            try {
+              const parsed = new URL(targetUrl);
+              basePath = parsed.href.substring(0, parsed.href.lastIndexOf('/') + 1);
+            } catch { basePath = ''; }
+
+            const rewritten = text.split('\n').map(line => {
+              const trimmed = line.trim();
+              if (!trimmed || trimmed.startsWith('#')) return line;
+              let abs;
+              if (/^https?:\/\//i.test(trimmed)) {
+                abs = trimmed;
+              } else {
+                try { abs = new URL(trimmed, basePath).href; } catch { return line; }
+              }
+              return `/api/hls-proxy?url=${encodeURIComponent(abs)}`;
+            }).join('\n');
+
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+            res.setHeader('Cache-Control', 'public, max-age=3');
+            res.end(rewritten);
+          } else {
+            const buf = Buffer.from(await response.arrayBuffer());
+            res.statusCode = 200;
+            res.setHeader('Content-Type', contentType || 'video/mp2t');
+            res.setHeader('Cache-Control', 'public, max-age=60');
+            res.end(buf);
+          }
+        } catch (error: any) {
+          console.error('[hls-proxy]', targetUrl, error.message);
+          res.statusCode = error.name === 'AbortError' ? 504 : 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+          res.end(JSON.stringify({ error: error.name === 'AbortError' ? 'Upstream timeout' : 'Failed to fetch stream' }));
+        }
+      });
+    },
+  };
+}
+
 function gpsjamDevPlugin(): Plugin {
   return {
     name: 'gpsjam-dev',
@@ -824,6 +915,7 @@ export default defineConfig(({ mode }) => {
       polymarketPlugin(),
       rssProxyPlugin(),
       youtubeLivePlugin(),
+      hlsProxyPlugin(),
       gpsjamDevPlugin(),
       sebufApiPlugin(),
       brotliPrecompressPlugin(),

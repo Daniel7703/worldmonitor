@@ -172,15 +172,39 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
   function renderList(listEl: HTMLElement): void {
     setTrustedHtml(listEl, trustedHtml('', "legacy direct innerHTML migration"));
     for (const ch of channels) {
-      const isCustom = !BUILTIN_IDS.has(ch.id);
       const row = document.createElement('div');
       row.className = 'live-news-manage-row';
       row.dataset.channelId = ch.id;
+
+      const typeBadge = document.createElement('span');
+      typeBadge.className = 'live-news-manage-row-type';
+      typeBadge.textContent = ch.hlsUrl ? 'HLS' : 'YT';
+      row.appendChild(typeBadge);
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'live-news-manage-row-name';
       nameSpan.textContent = ch.name ?? '';
       row.appendChild(nameSpan);
+
+      const infoSpan = document.createElement('span');
+      infoSpan.className = 'live-news-manage-row-info';
+      if (ch.handle) {
+        infoSpan.textContent = ch.handle;
+      } else if (ch.hlsUrl) {
+        infoSpan.textContent = ch.hlsUrl.length > 40 ? ch.hlsUrl.slice(0, 37) + '…' : ch.hlsUrl;
+      }
+      row.appendChild(infoSpan);
+
+      const editBtn = document.createElement('span');
+      editBtn.className = 'live-news-manage-row-edit';
+      editBtn.textContent = '✎';
+      editBtn.title = t('components.liveNews.edit') ?? 'Edit';
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (row.classList.contains('live-news-manage-row-dragging')) return;
+        showEditForm(row, ch, listEl);
+      });
+      row.appendChild(editBtn);
 
       const removeX = document.createElement('span');
       removeX.className = 'live-news-manage-row-remove-x';
@@ -193,14 +217,12 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
       });
       row.appendChild(removeX);
 
-      if (isCustom) {
-        row.addEventListener('click', (e) => {
-          if (suppressRowClick || row.classList.contains('live-news-manage-row-dragging')) return;
-          if ((e.target as HTMLElement).closest('input, button, textarea, select, .live-news-manage-row-remove-x')) return;
-          e.preventDefault();
-          showEditForm(row, ch, listEl);
-        });
-      }
+      row.addEventListener('click', (e) => {
+        if (suppressRowClick || row.classList.contains('live-news-manage-row-dragging')) return;
+        if ((e.target as HTMLElement).closest('input, button, textarea, select, .live-news-manage-row-remove-x, .live-news-manage-row-edit')) return;
+        e.preventDefault();
+        showEditForm(row, ch, listEl);
+      });
 
       listEl.appendChild(row);
     }
@@ -244,6 +266,13 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
         next[idx] = { ...currentCh, id: newId, handle, name: displayName };
         return next;
       }
+
+      const hlsRaw = (formRow.querySelector('.live-news-manage-edit-hls') as HTMLInputElement | null)?.value?.trim();
+      if (hlsRaw) {
+        const next = channels.slice();
+        next[idx] = { ...currentCh, hlsUrl: hlsRaw, name: displayName };
+        return next;
+      }
     }
     const next = channels.slice();
     next[idx] = { ...currentCh, name: displayName };
@@ -255,13 +284,20 @@ export async function initLiveChannelsWindow(containerEl?: HTMLElement): Promise
     setTrustedHtml(row, trustedHtml('', "legacy direct innerHTML migration"));
     row.className = 'live-news-manage-row live-news-manage-row-editing';
 
-    if (isCustom) {
+    if (isCustom && ch.handle !== undefined) {
       const handleInput = document.createElement('input');
       handleInput.type = 'text';
       handleInput.className = 'live-news-manage-edit-handle';
       handleInput.value = ch.handle ?? '';
       handleInput.placeholder = t('components.liveNews.youtubeHandle') ?? 'YouTube handle';
       row.appendChild(handleInput);
+    } else if (isCustom && ch.hlsUrl) {
+      const hlsInput = document.createElement('input');
+      hlsInput.type = 'text';
+      hlsInput.className = 'live-news-manage-edit-hls';
+      hlsInput.value = ch.hlsUrl;
+      hlsInput.placeholder = 'https://example.com/stream.m3u8';
+      row.appendChild(hlsInput);
     }
 
     const nameInput = document.createElement('input');

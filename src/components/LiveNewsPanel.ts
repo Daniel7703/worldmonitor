@@ -512,6 +512,22 @@ export class LiveNewsPanel extends Panel {
     return `http://127.0.0.1:${getLocalApiPort()}/api/hls-proxy?url=${encodeURIComponent(entry.url)}`;
   }
 
+  private resolveHlsUrl(channel: LiveChannel): string | null {
+    const raw = this.getDirectHlsUrl(channel.id) || this.getProxiedHlsUrl(channel.id) || channel.hlsUrl;
+    if (!raw) return null;
+
+    if (raw.startsWith('https://') || raw.startsWith('http://127.0.0.1')) return raw;
+
+    if (raw.startsWith('http://')) {
+      if (isDesktopRuntime()) {
+        return `http://127.0.0.1:${getLocalApiPort()}/api/hls-proxy?url=${encodeURIComponent(raw)}`;
+      }
+      return `/api/hls-proxy?url=${encodeURIComponent(raw)}`;
+    }
+
+    return null;
+  }
+
   private get embedOrigin(): string {
     if (isDesktopRuntime()) return `http://localhost:${getLocalApiPort()}`;
     try { return new URL(getRemoteApiBaseUrl()).origin; } catch { return 'https://worldmonitor.app'; }
@@ -1181,8 +1197,8 @@ export class LiveNewsPanel extends Panel {
   }
 
   private async renderNativeHlsPlayer(): Promise<void> {
-    const hlsUrl = this.getDirectHlsUrl(this.activeChannel.id) || this.getProxiedHlsUrl(this.activeChannel.id) || this.activeChannel.hlsUrl;
-    if (!hlsUrl || !(hlsUrl.startsWith('https://') || hlsUrl.startsWith('http://127.0.0.1'))) return;
+    const hlsUrl = this.resolveHlsUrl(this.activeChannel);
+    if (!hlsUrl) return;
 
     this.destroyPlayer();
     this.ensurePlayerContainer();
