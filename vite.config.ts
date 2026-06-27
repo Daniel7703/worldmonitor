@@ -450,6 +450,10 @@ function sebufApiPlugin(): Plugin {
           return next();
         }
 
+        if (req.url.startsWith('/api/military/')) {
+          return next();
+        }
+
         // Rewrite documented v1 URL → new sebuf path if this is an alias.
         const [pathOnly, queryOnly] = req.url.split('?', 2);
         const aliasTarget = pathOnly ? V1_ALIASES[pathOnly] : undefined;
@@ -1271,6 +1275,11 @@ export default defineConfig(({ mode }) => {
         // Widget agent — forward to Railway relay for SSE streaming
         '/widget-agent': {
           target: 'https://proxy.worldmonitor.app',
+          changeOrigin: true,
+        },
+        // Military API — proxy to production (dev server lacks Redis credentials)
+        '/api/military': {
+          target: 'https://www.worldmonitor.app',
           changeOrigin: true,
         },
         // Yahoo Finance API
