@@ -48,6 +48,67 @@ function memSet(key: string, value: unknown, ttlSeconds: number): boolean {
   return true;
 }
 
+// ── Standard Redis TCP support (REDIS_URL) ────────────────────
+// Uses raw RESP protocol via Node.js net module. Dynamic eval-require
+// prevents esbuild from bundling `net` in Edge Function builds.
+
+let _redisSock: any = null;
+
+async function _redisTcpCmd(cmd: string[]): Promise<any> {
+  const net = await import('net');
+  const { URL } = await import('url');
+  const REDIS_URL = process.env.REDIS_URL!;
+
+  return new Promise((resolve, reject) => {
+    const send = (sock: any) => {
+      const encoded = '*' + cmd.length + '\r\n' + cmd.map((v: any) =>
+        '$' + Buffer.byteLength(String(v)) + '\r\n' + v + '\r\n'
+      ).join('');
+      let buf = Buffer.alloc(0);
+      const handler = (chunk: Buffer) => {
+        buf = Buffer.concat([buf, chunk]);
+        const type = buf[0];
+        if (type === 36) { // $ Bulk string
+          const idx = buf.indexOf('\r\n', 2);
+          const len = parseInt(buf.slice(1, idx).toString(), 10);
+          if (len < 0) { sock.off('data', handler); resolve(null); return; }
+          const start = idx + 2, end = start + len;
+          if (buf.length >= end + 2) { sock.off('data', handler); resolve(buf.slice(start, end).toString()); }
+        } else if (type === 43) { // + Simple string
+          const idx = buf.indexOf('\r\n', 2);
+          sock.off('data', handler); resolve(buf.slice(1, idx).toString());
+        } else if (type === 58) { // : Integer
+          const idx = buf.indexOf('\r\n', 2);
+          sock.off('data', handler); resolve(parseInt(buf.slice(1, idx).toString(), 10));
+        } else {
+          const idx = buf.indexOf('\r\n', 2);
+          sock.off('data', handler); resolve(buf.slice(1, idx).toString());
+        }
+      };
+      sock.on('data', handler);
+      sock.write(encoded);
+      setTimeout(() => { sock.off('data', handler); reject(new Error('Redis timeout')); }, 5000);
+    };
+
+    if (_redisSock && _redisSock.writable) { send(_redisSock); return; }
+    const u = new URL(REDIS_URL);
+    const sock = net.createConnection({ host: u.hostname, port: parseInt(u.port || '6379', 10) }, () => {
+      _redisSock = sock;
+      if (u.password) {
+        const authCmd = '*' + 2 + '\r\n$4\r\nAUTH\r\n$' + u.password.length + '\r\n' + u.password + '\r\n';
+        sock.write(authCmd);
+        setTimeout(() => send(sock), 100);
+      } else { send(sock); }
+    });
+    sock.on('error', (e: any) => { _redisSock = null; reject(e); });
+    sock.on('close', () => { _redisSock = null; });
+  });
+}
+
+function hasStandardRedisConfig(): boolean {
+  return Boolean(process.env.REDIS_URL);
+}
+
 /**
  * Environment-based key prefix to avoid collisions when multiple deployments
  * share the same Upstash Redis instance (M-6 fix).
@@ -89,6 +150,14 @@ async function readCachedJson(key: string, raw = false): Promise<CacheReadResult
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
+    if (hasStandardRedisConfig()) {
+      try {
+        const finalKey = raw ? key : prefixKey(key);
+        const r = await _redisTcpCmd(['GET', finalKey]);
+        if (!r) return { status: 'miss' };
+        return { status: 'hit', value: unwrapEnvelope(JSON.parse(r)).data };
+      } catch (error) { return { status: 'error', error }; }
+    }
     const memVal = memGet(raw ? key : prefixKey(key));
     return memVal != null ? { status: 'hit', value: memVal } : { status: 'miss' };
   }
@@ -211,6 +280,13 @@ export async function setCachedJson(key: string, value: unknown, ttlSeconds: num
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
+    if (hasStandardRedisConfig()) {
+      try {
+        const finalKey = raw ? key : prefixKey(key);
+        await _redisTcpCmd(['SET', finalKey, JSON.stringify(value), 'EX', String(ttlSeconds)]);
+        return true;
+      } catch { return false; }
+    }
     return memSet(raw ? key : prefixKey(key), value, ttlSeconds);
   }
   try {
