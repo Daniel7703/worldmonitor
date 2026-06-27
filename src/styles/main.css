@@ -2207,8 +2207,9 @@ body.panel-resize-active iframe {
 .panel-info-tooltip {
   position: absolute;
   top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
+  right: 0;
+  left: auto;
+  transform: none;
   background: var(--border-subtle);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
@@ -2234,8 +2235,9 @@ body.panel-resize-active iframe {
   content: '';
   position: absolute;
   top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 6px;
+  left: auto;
+  transform: none;
   border: 6px solid transparent;
   border-bottom-color: var(--border-strong);
 }
@@ -2244,8 +2246,9 @@ body.panel-resize-active iframe {
   content: '';
   position: absolute;
   top: -4px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 7px;
+  left: auto;
+  transform: none;
   border: 5px solid transparent;
   border-bottom-color: var(--border-subtle);
 }
