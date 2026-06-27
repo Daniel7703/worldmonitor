@@ -11425,6 +11425,8 @@ server.listen(PORT, () => {
   startChokepointFlowsSeedLoop();
   startPizzintSeedLoop();
   startDodoPriceSeedLoop();
+
+  connectUpstream();
 });
 
 wss.on('connection', (ws, req) => {
