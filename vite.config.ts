@@ -1279,7 +1279,7 @@ export default defineConfig(({ mode }) => {
         },
         // Military API — proxy to production (dev server lacks Redis credentials)
         '/api/military': {
-          target: 'https://www.worldmonitor.app',
+          target: 'https://api.worldmonitor.app',
           changeOrigin: true,
         },
         // Yahoo Finance API
