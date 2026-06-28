@@ -7,6 +7,8 @@
  */
 
 import { isDesktopRuntime } from './runtime';
+import { hasApiKey } from './llm-config-service';
+import { PRESET_PROVIDERS } from '@/config/llm-providers';
 
 const STORAGE_KEY_BROWSER_MODEL = 'wm-ai-flow-browser-model';
 const STORAGE_KEY_CLOUD_LLM = 'wm-ai-flow-cloud-llm';
@@ -99,7 +101,11 @@ export function setAiFlowSetting(key: keyof AiFlowSettings, value: boolean): voi
 
 export function isAnyAiProviderEnabled(): boolean {
   const s = getAiFlowSettings();
-  return s.cloudLlm || s.browserModel;
+  if (s.cloudLlm || s.browserModel) return true;
+  for (const provider of PRESET_PROVIDERS) {
+    if (hasApiKey(provider.id)) return true;
+  }
+  return false;
 }
 
 export function subscribeAiFlowChange(cb: (changedKey?: keyof AiFlowSettings) => void): () => void {
