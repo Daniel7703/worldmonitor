@@ -628,7 +628,7 @@ export class InsightsPanel extends Panel {
         <div class="insight-story">
           <div class="insight-story-header">
             <span class="insight-sentiment-dot ${sentimentClass}"></span>
-            <span class="insight-story-title">${escapeHtml(story.primaryTitle.slice(0, 100))}${story.primaryTitle.length > 100 ? '...' : ''}</span>
+            ${story.primaryLink ? `<a class="insight-story-source" href="${sanitizeUrl(story.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(story.primarySource)} ↗</a>` : ''}
           </div>
           ${summary ? `<div class="insight-story-summary">${escapeHtml(summary)}</div>` : ''}
           ${badges.length > 0 ? `<div class="insight-badges">${badges.join('')}</div>` : ''}
@@ -712,7 +712,7 @@ export class InsightsPanel extends Panel {
         <div class="insight-story">
           <div class="insight-story-header">
             <span class="insight-sentiment-dot ${sentimentClass}"></span>
-            <span class="insight-story-title">${escapeHtml(cluster.primaryTitle.slice(0, 100))}${cluster.primaryTitle.length > 100 ? '...' : ''}</span>
+            ${cluster.primaryLink ? `<a class="insight-story-source" href="${sanitizeUrl(cluster.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(cluster.primarySource)} ↗</a>` : ''}
           </div>
           ${summary ? `<div class="insight-story-summary">${escapeHtml(summary)}</div>` : ''}
           ${badges.length > 0 ? `<div class="insight-badges">${badges.join('')}</div>` : ''}

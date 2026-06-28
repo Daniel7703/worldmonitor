@@ -742,7 +742,7 @@ export class NewsPanel extends Panel {
       <div class="${itemClasses}" ${cluster.monitorColor ? `style="border-inline-start-color: ${escapeHtml(cluster.monitorColor)}"` : ''} data-cluster-id="${escapeHtml(cluster.id)}" data-news-id="${escapeHtml(cluster.primaryLink)}">
         <div class="item-source">
           ${tierBadge}
-          ${escapeHtml(cluster.primarySource)}
+          ${cluster.primaryLink ? `<a class="item-source-link" href="${sanitizeUrl(cluster.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(cluster.primarySource)} ↗</a>` : escapeHtml(cluster.primarySource)}
           ${primaryPropBadge}
           ${langBadge}
           ${newTag}
@@ -753,7 +753,6 @@ export class NewsPanel extends Panel {
           ${categoryBadge}
           ${riskBadge}
         </div>
-        <a class="item-title" href="${sanitizeUrl(cluster.primaryLink)}" target="_blank" rel="noopener">${escapeHtml(cluster.primaryTitle)}</a>
         ${summary ? `<div class="item-summary">${escapeHtml(summary)}</div>` : ''}
         <div class="cluster-meta">
           <span class="top-sources">${topSourcesHtml}</span>
