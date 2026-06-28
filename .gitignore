@@ -83,3 +83,9 @@ tmp/
 docs/plans/
 docs/brainstorms/
 playground-pricing.html
+
+# OpenCode agent session state (local tooling, not source)
+.omo/
+
+# Redis dump (local dev artifact)
+dump.rdb
