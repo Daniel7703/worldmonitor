@@ -187,6 +187,19 @@ export function getSourcePanelId(sourceName: string): string {
   return _sourcePanelMap.get(sourceName) ?? 'politics';
 }
 
+const SOURCE_PANEL_OVERRIDE_KEY = 'wm-source-panel-map';
+export function getSourcePanelIdWithOverride(sourceName: string): string {
+  try {
+    const raw = localStorage.getItem(SOURCE_PANEL_OVERRIDE_KEY);
+    if (raw) {
+      const overrides = JSON.parse(raw) as Record<string, string>;
+      const override = overrides[sourceName];
+      if (override) return override;
+    }
+  } catch { /* ignore */ }
+  return getSourcePanelId(sourceName);
+}
+
 const FULL_FEEDS: Record<string, Feed[]> = {
   politics: [
     { name: 'BBC World', url: rss('https://feeds.bbci.co.uk/news/world/rss.xml') },
