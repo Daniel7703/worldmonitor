@@ -1,10 +1,16 @@
 import '@/styles/settings-window.css';
-import { CANONICAL_FEEDS, INTEL_SOURCES, SOURCE_REGION_MAP, findFeedUrl } from '@/config/feeds';
+import { CANONICAL_FEEDS, INTEL_SOURCES, SOURCE_REGION_MAP, findFeedUrl, getSourcePanelId } from '@/config/feeds';
 import {
   getSourceOverride,
   setSourceOverride,
   removeSourceOverride,
 } from '@/services/source-overrides-service';
+import {
+  getPanelSources,
+  hasPanelSourcesOverride,
+  setPanelSources,
+  resetPanelSources,
+} from '@/services/panel-sources-map-service';
 import {
   PANEL_CATEGORY_MAP,
   ALL_PANELS,
@@ -98,6 +104,7 @@ export class UnifiedSettings {
   // src/services/entitlements.ts:41,47,58,78).
   private entitlementReady = false;
   private entitlementReadyTimer: ReturnType<typeof setTimeout> | null = null;
+  private currentPanelSourcesKey: string | null = null;
 
   constructor(config: UnifiedSettingsConfig) {
     this.config = config;
@@ -176,6 +183,27 @@ export class UnifiedSettings {
 
       if (target.closest('.panels-save-layout')) {
         this.savePanelChanges();
+        return;
+      }
+
+      if (target.closest('#usPanelSourcesSave')) {
+        this.savePanelSourcesPicker();
+        return;
+      }
+
+      if (target.closest('#usPanelSourcesReset')) {
+        this.resetPanelSourcesPicker();
+        return;
+      }
+
+      if (target.closest('#usPanelSourcesClose')) {
+        this.hidePanelSourcesPicker();
+        return;
+      }
+
+      const panelSourcesBtn = target.closest<HTMLElement>('[data-panel-sources]');
+      if (panelSourcesBtn?.dataset.panelSources) {
+        this.openPanelSourcesPicker(panelSourcesBtn.dataset.panelSources);
         return;
       }
 
@@ -483,6 +511,18 @@ export class UnifiedSettings {
             <input type="text" placeholder="${t('header.filterPanels')}" value="${escapeHtml(this.panelFilter)}" />
           </div>
           <div class="panel-toggle-grid" id="usPanelToggles"></div>
+          <div id="usPanelSourcesPicker" class="panel-sources-picker" style="display:none">
+            <div class="panel-sources-picker-header">
+              <span id="usPanelSourcesTitle">\u6765\u6e90\u7ba1\u7406</span>
+              <span id="usPanelSourcesStatus" class="panel-sources-status"></span>
+              <button id="usPanelSourcesReset">\u6062\u590d\u9ed8\u8ba4</button>
+              <button id="usPanelSourcesClose">\u2715</button>
+            </div>
+            <div id="usPanelSourcesList" class="panel-sources-list"></div>
+            <div class="panel-sources-picker-actions">
+              <button id="usPanelSourcesSave">\u4fdd\u5b58</button>
+            </div>
+          </div>
           <div class="panels-footer">
             <span class="panels-status" id="usPanelsStatus" aria-live="polite"></span>
             <button class="panels-save-layout">${t('modals.story.save')}</button>
@@ -803,6 +843,8 @@ export class UnifiedSettings {
           <div class="panel-toggle-checkbox">${panel.enabled && !locked ? '\u2713' : ''}${locked ? '\uD83D\uDD12' : ''}</div>
           <span class="panel-toggle-label">${escapeHtml(displayName)}</span>
           ${(locked || resolvedPanel.premium) ? '<span class="panel-toggle-pro-badge">PRO</span>' : ''}
+          ${hasPanelSourcesOverride(key) ? '<span class="panel-sources-badge">\u81ea\u5b9a\u4e49</span>' : ''}
+          <button class="panel-sources-btn" data-panel-sources="${escapeHtml(key)}" title="\u6765\u6e90\u7ba1\u7406">\u6765\u6e90</button>
         </div>
       `;
     }).join(''), "legacy direct innerHTML migration"));
@@ -879,6 +921,82 @@ export class UnifiedSettings {
       status.textContent = this.panelsJustSaved ? t('modals.settingsWindow.saved') : '';
       status.classList.toggle('visible', this.panelsJustSaved);
     }
+  }
+
+  private openPanelSourcesPicker(panelKey: string): void {
+    const picker = this.overlay.querySelector<HTMLElement>('#usPanelSourcesPicker');
+    const title = this.overlay.querySelector<HTMLElement>('#usPanelSourcesTitle');
+    const status = this.overlay.querySelector<HTMLElement>('#usPanelSourcesStatus');
+    const list = this.overlay.querySelector<HTMLElement>('#usPanelSourcesList');
+    if (!picker || !title || !list) return;
+
+    this.currentPanelSourcesKey = panelKey;
+    const displayName = this.config.getLocalizedPanelName(panelKey, panelKey);
+    title.textContent = `\u6765\u6e90\u7ba1\u7406 - ${displayName}`;
+
+    const allSourceSet = new Set<string>();
+    for (const feeds of Object.values(CANONICAL_FEEDS)) {
+      for (const feed of feeds) allSourceSet.add(feed.name);
+    }
+    for (const feed of INTEL_SOURCES) allSourceSet.add(feed.name);
+    for (const s of this.config.getAllSourceNames()) allSourceSet.add(s);
+    const allSources = [...allSourceSet].sort((a, b) => a.localeCompare(b));
+
+    const hasOverride = hasPanelSourcesOverride(panelKey);
+    const assignedSources = new Set(
+      hasOverride
+        ? getPanelSources(panelKey)
+        : allSources.filter(s => getSourcePanelId(s) === panelKey),
+    );
+
+    if (status) {
+      const count = assignedSources.size;
+      status.textContent = hasOverride
+        ? `\u81ea\u5b9a\u4e49\u5173\u8054 (${count}\u4e2a\u6765\u6e90)`
+        : `\u9ed8\u8ba4\u5173\u8054 (${count}\u4e2a\u6765\u6e90)`;
+    }
+
+    const sorted = [...allSources].sort((a, b) => {
+      const aChecked = assignedSources.has(a);
+      const bChecked = assignedSources.has(b);
+      if (aChecked !== bChecked) return aChecked ? -1 : 1;
+      return a.localeCompare(b);
+    });
+
+    setTrustedHtml(list, trustedHtml(sorted.map(source => {
+      const escaped = escapeHtml(source);
+      const checked = assignedSources.has(source) ? 'checked' : '';
+      return `
+        <label class="panel-source-item">
+          <input type="checkbox" value="${escaped}" ${checked} />
+          <span>${escaped}</span>
+        </label>
+      `;
+    }).join(''), "legacy direct innerHTML migration"));
+
+    picker.style.display = 'block';
+  }
+
+  private savePanelSourcesPicker(): void {
+    if (!this.currentPanelSourcesKey) return;
+    const checkboxes = this.overlay.querySelectorAll<HTMLInputElement>('#usPanelSourcesList input[type="checkbox"]:checked');
+    const checkedSources = [...checkboxes].map(cb => cb.value);
+    setPanelSources(this.currentPanelSourcesKey, checkedSources);
+    this.hidePanelSourcesPicker();
+    this.renderPanelsTab();
+  }
+
+  private resetPanelSourcesPicker(): void {
+    if (!this.currentPanelSourcesKey) return;
+    resetPanelSources(this.currentPanelSourcesKey);
+    this.hidePanelSourcesPicker();
+    this.renderPanelsTab();
+  }
+
+  private hidePanelSourcesPicker(): void {
+    const picker = this.overlay.querySelector<HTMLElement>('#usPanelSourcesPicker');
+    if (picker) picker.style.display = 'none';
+    this.currentPanelSourcesKey = null;
   }
 
   private getAvailableRegions(): Array<{ key: string; label: string }> {
