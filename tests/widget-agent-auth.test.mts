@@ -149,7 +149,7 @@ describe('widget-agent unified tester key auth', () => {
     assert.equal(body.error, 'Origin not allowed');
   });
 
-  it('rejects invalid X-WorldMonitor-Key before relay fetch', async () => {
+  it('passes through anonymous requests (pro gating removed)', async () => {
     const res = await handler(new Request('https://www.worldmonitor.app/api/widget-agent', {
       method: 'POST',
       headers: {
@@ -160,10 +160,13 @@ describe('widget-agent unified tester key auth', () => {
       body: JSON.stringify({ prompt: 'Build a widget', mode: 'create', tier: 'pro' }),
     }));
 
-    assert.equal(res.status, 403);
-    assert.equal(fetchMock.mock.calls.length, 0);
+    assert.equal(res.status, 200);
+    assert.equal(fetchMock.mock.calls.length, 1);
 
-    const body = await res.json() as { error: string };
-    assert.equal(body.error, 'Forbidden');
+    const call = fetchMock.mock.calls[0];
+    const init = call.arguments[1] as RequestInit;
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get('X-Widget-Key'), 'server-widget-key');
+    assert.equal(headers.get('X-Pro-Key'), 'server-pro-key');
   });
 });

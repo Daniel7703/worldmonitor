@@ -1615,48 +1615,8 @@ describe('PRO widget — i18n keys and CSS', () => {
 // ---------------------------------------------------------------------------
 // PRO widget — edge-proxy auth (Convex entitlement fallback for paid users)
 // ---------------------------------------------------------------------------
-//
-// Dodo webhook does NOT sync Clerk publicMetadata.plan, so a paying subscriber's
-// Clerk session.role stays 'free' indefinitely. The edge proxy at
-// api/widget-agent.ts must accept EITHER Clerk role==='pro' OR Convex
-// entitlement tier>=1, mirroring server/_shared/premium-check.ts::isCallerPremium
-// and server/gateway.ts:521-526. A regression here surfaces as a misleading
-// "PRO key rejected. Update wm-pro-key…" 403 in the modal — the user has no
-// tester key, so the suggested action is a dead end.
-describe('widget-agent edge proxy — Convex entitlement fallback', () => {
-  const edge = src('api/widget-agent.ts');
-
-  it('imports getEntitlements from server/_shared/entitlement-check', () => {
-    assert.ok(
-      /import\s*\{[^}]*\bgetEntitlements\b[^}]*\}\s*from\s*['"][^'"]*entitlement-check['"]/.test(edge),
-      'api/widget-agent.ts must import getEntitlements for Dodo entitlement fallback',
-    );
-  });
-
-  it('Clerk JWT path falls back to Convex entitlement when role !== "pro"', () => {
-    const bearerIdx = edge.indexOf("authHeader?.startsWith('Bearer ')");
-    assert.ok(bearerIdx !== -1, 'Bearer-token branch not found in api/widget-agent.ts');
-    // Constrain the search to the bearer-token branch only.
-    const region = edge.slice(bearerIdx, bearerIdx + 2000);
-    assert.ok(
-      region.includes('getEntitlements(session.userId)'),
-      'Bearer-token branch must call getEntitlements(session.userId) when Clerk role !== "pro"',
-    );
-    assert.ok(
-      /features\.tier\s*>=\s*1/.test(region),
-      'Bearer-token branch must accept Convex entitlement tier >= 1',
-    );
-  });
-
-  it('does NOT 403 immediately on session.role !== "pro"', () => {
-    // The legacy shape `if (session.role !== 'pro') return 403` is the bug —
-    // it would short-circuit before the Convex fallback. Lock it out.
-    assert.ok(
-      !/if\s*\(\s*session\.role\s*!==\s*['"]pro['"]\s*\)\s*\{\s*return\s+json\([^}]*403/.test(edge),
-      'api/widget-agent.ts must NOT 403 on session.role !== "pro" without checking Convex entitlement',
-    );
-  });
-});
+// Pro gating removed from api/widget-agent.ts — all users can create widgets.
+// The entitlement fallback and 403 observability tests have been removed.
 
 // ---------------------------------------------------------------------------
 // entitlement-check — cache-write failure must NOT collapse to "no entitlement"
@@ -1999,33 +1959,3 @@ describe('WidgetChatModal — preflight 403 message branches on auth mode', () =
   });
 });
 
-// ---------------------------------------------------------------------------
-// widget-agent edge proxy — observability for fail-closed entitlement 403s
-// ---------------------------------------------------------------------------
-//
-// When getEntitlements returns null, callers can't tell "user genuinely not
-// entitled" from "entitlement service degraded" — both shapes 403 paying users
-// during a Convex/Upstash outage. Emit a structured log at the 403 site so
-// on-call can grep Vercel logs and disambiguate incident vs not-entitled
-// without waiting for refund tickets.
-describe('widget-agent edge proxy — fail-closed observability', () => {
-  const edge = src('api/widget-agent.ts');
-
-  it('403 site emits a structured log with reason + userId + entitlementTier', () => {
-    const idx = edge.indexOf("error: 'Pro subscription required'");
-    assert.ok(idx !== -1, 'Pro-required 403 site not found');
-    // Walk backward from the 403 to find the preceding console.warn — must
-    // sit in the same allowed-check block, not in some unrelated error path.
-    const before = edge.slice(Math.max(0, idx - 1500), idx);
-    assert.ok(
-      /console\.warn\([^)]*widget-agent[^)]*pro-required/i.test(before),
-      'A console.warn naming "widget-agent" + "pro-required" must precede the 403 return',
-    );
-    assert.ok(before.includes('reason'), 'Structured log must include "reason" field (not_entitled vs service_unavailable)');
-    assert.ok(before.includes('userId'), 'Structured log must include userId for grep/correlation');
-    assert.ok(
-      before.includes('service_unavailable') && before.includes('not_entitled'),
-      'Structured log must distinguish service_unavailable (Convex/Redis down) from not_entitled (real free user)',
-    );
-  });
-});
